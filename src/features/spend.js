@@ -124,7 +124,7 @@ module.exports = function (C) {
     if (!(g > 0) || g > 1000) return { ok: false, error: run.mode === 'gear' ? 'Enter how many gear score points better it must be.' : 'Enter how many points better for your build it must be.' };
     if (!(m > 0) || m > 1000000) return { ok: false, error: `Enter the most you would pay, in ${unit === 'chaos' ? 'chaos' : 'divines'}.` };
     const body = JSON.parse(JSON.stringify(row.search.ctx.body));
-    C.trade.applyBudget(body, C.budgetNow({ currency: unit === 'chaos' ? 'chaos' : 'divine', max: m }), C.tg());
+    C.trade.applyBudget(body, C.budgetNow({ currency: unit === 'chaos' ? 'chaos' : 'divine', max: m }, slot === 'Jewel' ? null : row.pobSlot), C.tg());
     const list = C.savedList();
     const name = `${slot}: ${run.mode === 'gear' ? `+${g} gear score` : `+${g} pts`} for at most ${m} ${unit}`;
     const old = list.findIndex((x) => x.value && x.value.slot === slot && (x.game || 'poe2') === C.tg());
@@ -163,6 +163,7 @@ module.exports = function (C) {
       await C.refreshDivineRate(false);
       if (!C.sameGame()) return C.SWITCHED();
       const league = C.pickLeague(d);
+      await C.loadAttrStats();
       const budget = C.budgetNow();
       const div = C.store.settings.divineRate > 0 ? C.store.settings.divineRate : null;
       const rates = { ...(C.store.settings.currencyRates || {}), ...(div ? { divine: div } : {}) };
@@ -195,7 +196,9 @@ module.exports = function (C) {
         if (mode === 'gear' && !item) { row.error = 'Nothing saved for this slot: copy what you wear (F2) so it has something to beat.'; continue; }
         try {
           const opts = { statIndex: d.index, filtersData: d.filters, preferLocal: !['Amulet', 'Ring', 'Belt'].includes(target), status: C.store.settings.status, ignoreRules: C.ignoreRules(), game, noOpen: true };
-          const sr = mode === 'pob' ? await C.pobSearch(item || { slot: target, itemClass: target === 'Jewel' ? 'Jewels' : null }, pobSlot, league, budget, opts) : await spendGearSearch(item, pobSlot, league, budget, opts);
+          // levelling "only items I have the attributes for": less what this slot's item gives you
+          const slotBudget = target === 'Jewel' ? budget : C.budgetNow(undefined, pobSlot);
+          const sr = mode === 'pob' ? await C.pobSearch(item || { slot: target, itemClass: target === 'Jewel' ? 'Jewels' : null }, pobSlot, league, slotBudget, opts) : await spendGearSearch(item, pobSlot, league, slotBudget, opts);
           if (!sr) { row.soft = true; row.error = mode === 'pob' ? 'No stat in this slot changes your build in Path of Building (check your main skill is set there, then import again).' : 'Your build profile has no stats to search for in this slot.'; continue; }
           if (!sr.ok) { row.error = sr.error || 'The search failed.'; if (sr && (sr.rateLimited || sr.switched)) { stopped = sr.error; break; } continue; }
           const r = sr.r;

@@ -7,6 +7,7 @@ const rates = require('../core/rates');
 const gearLib = require('../core/gearscore');
 const { SLOT_GROUPS, WEAKEST_OF } = require('../core/slots');
 const pobVerdict = require('../core/pobverdict');
+const attrLib = require('../core/attributes');
 
 module.exports = function (C) {
   // ---------- divine -> exalted rate (poe.ninja) ----------
@@ -20,11 +21,38 @@ module.exports = function (C) {
     const lv = C.store.settings.leveling;
     return lv && lv.on && Number(lv.level) > 0 ? Math.min(100, Math.round(Number(lv.level))) : null;
   }
-  function budgetNow(b) {
+  // levelling mode's "only items I have the attributes for": your Strength, Dexterity and Intelligence
+  // from Path of Building. Its engine lets go of the build when idle, so the last numbers are kept
+  // (for the same game, character and gear) until it has them again.
+  let attrCache = null; // { key, stats: { Str, Dex, Int } }
+  const attrsOn = () => { const lv = C.store.settings.leveling; return !!(lv && lv.on && lv.attrs); };
+  const attrKey = () => `${C.tg()}|${C.store.data.activeProfile}|${C.pobSheetGen ? C.pobSheetGen() : 0}`;
+  function attrStats() {
+    if (!attrsOn() || !C.pobOn()) return null;
+    const info = C.pobEngine().info();
+    const key = attrKey();
+    if (info && info.stats) attrCache = { key, stats: { Str: info.stats.Str, Dex: info.stats.Dex, Int: info.stats.Int } };
+    return attrCache && attrCache.key === key ? attrCache.stats : null;
+  }
+  // before a search: have Path of Building load the build if it went idle, so the numbers are there
+  async function loadAttrStats() {
+    if (!attrsOn() || !C.pobOn()) return null;
+    try { await C.pobEngine().ensureLoaded(); } catch (err) { C.log('attributes: ' + (err.message || err)); }
+    return attrStats();
+  }
+  // the most of each attribute an item may need, in place of what you wear in `slot` (no slot: nothing
+  // taken off). null without Path of Building's numbers: then searches aren't limited by attributes
+  function attrCaps(slot) {
+    const stats = attrStats();
+    if (!stats) return null;
+    return attrLib.maxRequirements(stats, slot ? C.store.equipped[slot] : null);
+  }
+  function budgetNow(b, slot) {
     const base = b === undefined ? C.store.settings.budget : b;
     const cap = levelCap();
     const noC = C.store.settings.noCorrupted === true;
-    const budget = cap || noC ? { ...(base || {}), ...(cap ? { maxLevel: cap } : {}), ...(noC ? { noCorrupted: true } : {}) } : base;
+    const attrs = cap ? attrCaps(slot) : null;
+    const budget = cap || noC ? { ...(base || {}), ...(cap ? { maxLevel: cap } : {}), ...(attrs ? { maxAttrs: attrs } : {}), ...(noC ? { noCorrupted: true } : {}) } : base;
     if (!budget) return budget;
     if (budget.currency === 'divine' && C.store.settings.autoRate !== false && C.store.settings.divineRate > 0) {
       return { ...budget, divineRate: C.store.settings.divineRate };
@@ -106,7 +134,10 @@ module.exports = function (C) {
       ignoreRules: C.ignoreRules(), game: C.tg(),
     };
     await refreshDivineRate(false);
-    const budget = budgetNow();
+    // the slot the search is for (your weaker ring...): what you'd take off counts against your attributes
+    const replacedSlot = WEAKEST_OF.includes(item.slot) ? (C.resolveSlotOf(item) || (SLOT_GROUPS[item.slot] || [])[0]) : item.slot;
+    await loadAttrStats();
+    const budget = budgetNow(undefined, replacedSlot);
     const base = { item: item.name, itemClass: item.itemClass, budget: trade.budgetLabel(budget, C.tg()) };
 
     if (mode === 'craft') {
@@ -228,6 +259,7 @@ module.exports = function (C) {
   return {
     HOUR,
     budgetNow,
+    loadAttrStats,
     ninjaLeague,
     refreshDivineRate,
   };

@@ -205,6 +205,7 @@
           <input type="number" id="levelCap" class="num" min="1" max="100" step="1" aria-label="Character level">
           <button id="levelFromPob" class="link hidden" title="Use the level of your Path of Building character">use my character's level</button>
           <label title="Follow the game's log (Client.txt): your level when you level up, and the act you're in for the resistance penalty"><input type="checkbox" id="levelFromLog"> from the game's log</label>
+          <label title="Levelling: searches also leave out items that need more Strength, Dexterity or Intelligence than your Path of Building character has (less what the item you'd take off gives, plus 5). Needs your Path of Building build on My gear."><input type="checkbox" id="levelAttrs"> only items I have the attributes for</label>
           <label id="levelResWrap" title="Path of Building 2 calculates with the endgame's -60% resistance penalty unless told otherwise. In the campaign it is 0% in Act 1 and 10% more each act.">Resistance penalty
             <select id="levelRes" aria-label="Resistance penalty">
               <option value="auto">for my act (auto)</option>

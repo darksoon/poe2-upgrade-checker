@@ -109,7 +109,9 @@
     const capLine = p.resCapped && p.resCapped.length ? `<div class="res-cap">✓ Caps your ${R.esc(p.resCapped.join(' and ').toLowerCase())} resistance</div>` : '';
     const other = (p.breaks || []).filter((b) => !/res (drops off|goes further under)|^(Minion damage|Damage) drops/.test(b));
     const risk = other.length ? `<div class="risks">${window.ICON.warn} ${other.map(R.esc).join(' · ')}</div>` : '';
-    return `${lossBanner}${capLine}${head ? `<div class="pob">${head}</div>` : ''}${risk}${parts.length ? `<div class="charch">${opts.compact ? parts.slice(0, 5).join('') : parts.join('')}</div>` : ''}${window.pobLinesBlock(p, opts)}`;
+    // an item you can't use yet: "Needs 24 more Strength than you have" (core/attributes)
+    const attrLine = p.attrNote ? `<div class="risks attr-need" title="Its requirements against your attributes with it on, from Path of Building. Until you have them, the game ignores the item's stats.">${window.ICON.warn} ${R.esc(p.attrNote)}</div>` : '';
+    return `${lossBanner}${capLine}${attrLine}${head ? `<div class="pob">${head}</div>` : ''}${risk}${parts.length ? `<div class="charch">${opts.compact ? parts.slice(0, 5).join('') : parts.join('')}</div>` : ''}${window.pobLinesBlock(p, opts)}`;
   };
 
   // Path of Building's own comparison, as its item tooltip lists it ("+1,234.5 Hit DPS (+3.2%)"):
