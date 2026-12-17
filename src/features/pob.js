@@ -462,6 +462,7 @@ module.exports = function (C) {
     if (j.limitNote) r.limitNote = j.limitNote;
     r.risks = j.breaks.length ? j.breaks : null;
     r.resRank = j.resRank;
+    if (r.item && C.unsureIfUnread) C.unsureIfUnread(r, r.item); // a German copy with lines it couldn't read
     return r;
   }
   function liveResists() { return resLib.live(C.store.settings.resists, C.store.equipped); }

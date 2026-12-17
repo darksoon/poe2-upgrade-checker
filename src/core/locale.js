@@ -31,6 +31,9 @@ const LITERAL_NUM = /\d+(?:\.\d+)?/g;
 // The game always copies "Gegenstandsklasse:" first, as English copies start with "Item Class:".
 function isGerman(text) { return /^\s*Gegenstandsklasse:/.test(String(text || '')); }
 
+// the tables below are plain objects: a line like "constructor" must not find Object's own keys
+const own = (o, k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+
 // ---------- fixed words ----------
 
 // Item classes (the "Gegenstandsklasse:" line), German plural -> English.
@@ -48,6 +51,22 @@ const CLASSES = {
   'wegsteine': 'Waystones', 'fertigkeitsgemmen': 'Skill Gems', 'unterstützungsgemmen': 'Support Gems', 'relikte': 'Relics',
   'tafeln': 'Tablets', 'vorläufertafeln': 'Precursor Tablets', 'seelenkerne': 'Soul Cores',
 };
+// Which group of the trade site's item list (/data/items) holds an item class's bases. A magic item's
+// base is only looked for among these. Checked against the 1.0 lists (17 Dec 2026).
+const CLASS_GROUP = {
+  'Gloves': 'armour', 'Boots': 'armour', 'Body Armours': 'armour', 'Helmets': 'armour', 'Shields': 'armour',
+  'Bucklers': 'armour', 'Foci': 'armour', 'Quivers': 'armour',
+  'Rings': 'accessory', 'Amulets': 'accessory', 'Belts': 'accessory',
+  'One Hand Maces': 'weapon', 'Two Hand Maces': 'weapon', 'One Hand Swords': 'weapon', 'Two Hand Swords': 'weapon',
+  'One Hand Axes': 'weapon', 'Two Hand Axes': 'weapon', 'Quarterstaves': 'weapon', 'Staves': 'weapon', 'Wands': 'weapon',
+  'Sceptres': 'weapon', 'Bows': 'weapon', 'Crossbows': 'weapon', 'Spears': 'weapon', 'Flails': 'weapon', 'Daggers': 'weapon',
+  'Claws': 'weapon', 'Traps': 'weapon', 'Talismans': 'weapon',
+  'Life Flasks': 'flask', 'Mana Flasks': 'flask', 'Charms': 'flask', 'Jewels': 'jewel',
+  'Waystones': 'map', 'Tablets': 'map', 'Precursor Tablets': 'map', 'Relics': 'sanctum',
+};
+// groups where the base sets what the item does (armour, evasion, energy shield, weapon damage,
+// implicits): an item whose base isn't known can't be judged
+const BASE_MATTERS = new Set(['armour', 'weapon', 'accessory', 'flask', 'jewel']);
 const RARITIES = {
   'normal': 'Normal', 'magisch': 'Magic', 'selten': 'Rare', 'einzigartig': 'Unique', 'währung': 'Currency', // seen (Normal/Magisch: trade site)
   'gemme': 'Gem', 'weissagungskarte': 'Divination Card', 'quest': 'Quest', // unverified
@@ -163,7 +182,8 @@ function buildDictionary({ deStats, enStats, deItems, enItems }) {
   }
 
   // items: uniques line up one to one; bases between anchors (see the top of this file)
-  const uniques = []; const bases = new Map(); const names = [];
+  const uniques = []; const bases = new Map(); const groupOf = new Map(); const names = [];
+  const setBase = (de, en, group) => { if (!bases.has(de)) { bases.set(de, en); groupOf.set(de, group); } };
   const enGroups = new Map(((enItems && enItems.result) || []).map((g) => [g.id, g.entries || []]));
   for (const g of (deItems && deItems.result) || []) {
     const deE = g.entries || []; const enE = enGroups.get(g.id) || [];
@@ -171,7 +191,7 @@ function buildDictionary({ deStats, enStats, deItems, enItems }) {
     if (du.length === eu.length) {
       du.forEach((d, i) => {
         uniques.push([d.name, eu[i].name]);
-        if (d.type && eu[i].type && !bases.has(d.type)) bases.set(d.type, eu[i].type);
+        if (d.type && eu[i].type) setBase(d.type, eu[i].type, g.id);
       });
     }
   }
@@ -179,7 +199,7 @@ function buildDictionary({ deStats, enStats, deItems, enItems }) {
     if (g.id === 'gem') continue; // no anchors, and the lists differ: not mapped
     const a = (g.entries || []).filter((e) => !e.name).map((e) => e.type);
     const b = (enGroups.get(g.id) || []).filter((e) => !e.name).map((e) => e.type);
-    if (a.length === b.length) { a.forEach((t, i) => { if (!bases.has(t)) bases.set(t, b[i]); }); continue; }
+    if (a.length === b.length) { a.forEach((t, i) => setBase(t, b[i], g.id)); continue; }
     const bi = new Map(b.map((t, i) => [t, i]));
     const pts = [[-1, -1]]; let lastJ = -1;
     a.forEach((t, i) => { const en = bases.get(t); const j = en != null ? bi.get(en) : undefined; if (j != null && j > lastJ) { pts.push([i, j]); lastJ = j; } });
@@ -187,11 +207,23 @@ function buildDictionary({ deStats, enStats, deItems, enItems }) {
     for (let k = 0; k + 1 < pts.length; k++) {
       const [i0, j0] = pts[k]; const [i1, j1] = pts[k + 1];
       if (i1 - i0 !== j1 - j0) continue; // something is missing in this stretch: can't tell what
-      for (let n = 1; i0 + n < i1; n++) if (!bases.has(a[i0 + n])) bases.set(a[i0 + n], b[j0 + n]);
+      for (let n = 1; i0 + n < i1; n++) setBase(a[i0 + n], b[j0 + n], g.id);
     }
   }
-  for (const [de, en] of bases) names.push([de, en]);
-  return { v: 1, stats, bases: names, uniques, coverage: { statIds, statMatched, stats: stats.length, bases: names.length, uniques: uniques.length } };
+  // [German, English, the item list's group] (the group: a magic item's base is looked for in its
+  // class's group only)
+  for (const [de, en] of bases) names.push([de, en, groupOf.get(de)]);
+  return { v: DICT_VERSION, stats, bases: names, uniques, coverage: { statIds, statMatched, stats: stats.length, bases: names.length, uniques: uniques.length } };
+}
+// bumped when the tables' form changes: an older cache is then fetched again (and only used while the
+// trade site can't be reached)
+const DICT_VERSION = 2;
+// a dictionary (from the cache or the trade site) has the form compile() needs
+function isDictionary(d) {
+  return !!(d && typeof d === 'object' && Array.isArray(d.stats) && Array.isArray(d.bases) && Array.isArray(d.uniques)
+    && d.stats.every((x) => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string')
+    && d.bases.every((x) => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string')
+    && d.uniques.every((x) => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string'));
 }
 
 // ---------- translating ----------
@@ -212,9 +244,11 @@ function compile(dict) {
   }
   const lower = (pairs) => new Map((pairs || []).map(([d, e]) => [String(d).toLowerCase(), e]));
   const bases = lower(dict.bases);
+  // (an older cache has no groups: then a magic item's base is looked for in every group)
+  const baseGroup = new Map((dict.bases || []).filter((x) => x[2]).map(([d, , g]) => [String(d).toLowerCase(), g]));
   // longest first, to find the base in a magic item's name ("Robuster Saphirring der Robbe")
   const baseList = [...bases.keys()].filter((k) => k.length >= 3).sort((x, y) => y.length - x.length);
-  return { statsBy, bases, baseList, uniques: lower(dict.uniques) };
+  return { statsBy, bases, baseGroup, baseList, uniques: lower(dict.uniques) };
 }
 
 // German "reduced" / "less" wordings: the trade site lists most mods only as increased / more.
@@ -251,7 +285,7 @@ function translateMod(text, C) {
   const tm = core.match(TAIL_TAG);
   if (tm) {
     const t = tm[1].toLowerCase();
-    const known = /^(implicit|rune|enchant|crafted|fractured|desecrated|augmented|unmet|veiled|mutated|lightning|fire|cold|chaos|physical)$/.test(t) ? t : TAGS_DE[t];
+    const known = /^(implicit|rune|enchant|crafted|fractured|desecrated|augmented|unmet|veiled|mutated|lightning|fire|cold|chaos|physical)$/.test(t) ? t : own(TAGS_DE, t);
     if (known) { core = core.slice(0, tm.index); tail = ` (${known})` + tail; }
   }
   core = core.trim();
@@ -272,9 +306,11 @@ function translateProperty(line) {
   const key = m[1].trim().toLowerCase();
   if (key === 'erfordert' || key === 'benötigt') {
     // "Erfordert: Stufe 19, 14 Str, 14 Ges" -> "Requires: Level 19, 14 Str, 14 Dex"
-    return 'Requires: ' + m[2].trim().replace(/\bStufe\b/g, 'Level').replace(/\bGes\b/g, 'Dex').replace(/\bStä\b/g, 'Str');
+    // (no \b after "ä": JavaScript's \b only knows ASCII letters)
+    return 'Requires: ' + m[2].trim().replace(/\bStufe\b/g, 'Level').replace(/\bGes\b/g, 'Dex').replace(/\bStä(?![\p{L}\d])/gu, 'Str');
   }
-  if (PROPERTIES[key]) return `${PROPERTIES[key]}: ${m[2].trim()}`;
+  const p = own(PROPERTIES, key);
+  if (p) return `${p}: ${m[2].trim()}`;
   return null;
 }
 
@@ -287,38 +323,65 @@ function asInfoLine(line) {
   return `${key.replace(/\s+/g, ' ').trim()}: ${m[2]}`;
 }
 
-function findBase(name, C) {
-  const exact = C.bases.get(name.toLowerCase());
+// The English base of a German base name. A rare or unique item has its base on a line of its own,
+// and a normal item's name is its base: only the exact name counts there (a near one, "Runengeschmiedete
+// Römersandalen" read as "Römersandalen", gives Path of Building the wrong armour or damage). A magic
+// item's name has affix words around the base ("Legierte Armbrust des Ringers"): the longest base of
+// the item's group (opts.group) that stands as whole words in it.
+const LETTER = /[\p{L}\p{N}-]/u;
+function atWords(s, k) {
+  for (let i = s.indexOf(k); i >= 0; i = s.indexOf(k, i + 1)) {
+    if ((i === 0 || !LETTER.test(s[i - 1])) && (i + k.length === s.length || !LETTER.test(s[i + k.length]))) return true;
+  }
+  return false;
+}
+function findBase(name, C, opts) {
+  opts = opts || {};
+  const low = String(name).trim().toLowerCase();
+  const exact = C.bases.get(low);
   if (exact) return exact;
-  const low = name.toLowerCase();
-  for (const k of C.baseList) if (low.includes(k)) return C.bases.get(k);
+  if (opts.exact) return null;
+  for (const k of C.baseList) {
+    const g = C.baseGroup && C.baseGroup.get(k);
+    if (opts.group && g && g !== opts.group) continue;
+    if (atWords(low, k)) return C.bases.get(k);
+  }
   return null;
 }
 
 // German item text -> English item text.
-// Returns { text, missing: [lines not translated that hold a number], unknownClass, unknownBase, mods, ok }.
-// Lines it can't translate stay as they are. ok is false when the item can't be judged from it: the
-// item class is unknown, or more than a third of the mod lines are missing.
+// Returns { text, missing: [lines not translated that hold a number], unknownClass, unknownBase,
+// unknownUnique, mods, ok, why }.
+// Lines it can't translate stay as they are. ok is false when the item can't be judged from it (why
+// says which): the item class is unknown ('class'), the base of a piece of gear isn't known ('base'),
+// or more than a third of the mod lines are missing ('mods'). A few missing lines leave ok true: the
+// caller has to say they were left out.
 function toEnglish(raw, compiled) {
   const C = compiled;
   const lines = String(raw).replace(/\r\n?/g, '\n').trim().split('\n');
   const out = []; const missing = [];
-  let block = 0; let rarity = null; let nameLines = []; let unknownClass = null; let unknownBase = null; let mods = 0;
+  let block = 0; let rarity = null; let nameLines = []; let unknownClass = null; let unknownBase = null; let unknownUnique = null; let mods = 0;
+  let group = null; // the item list's group of the item class (CLASS_GROUP)
   const flushNames = () => {
     if (!nameLines.length) return;
     const r = (rarity || '').toLowerCase();
     if (r === 'unique') {
       const n = C.uniques.get(nameLines[0].toLowerCase());
+      if (!n) unknownUnique = nameLines[0];
       out.push(n || nameLines[0]);
-      if (nameLines[1]) { const b = findBase(nameLines[1], C); if (!b) unknownBase = nameLines[1]; out.push(b || nameLines[1]); }
-      if (!n && nameLines.length > 1) unknownBase = unknownBase || nameLines[0];
+      if (nameLines[1]) { const b = findBase(nameLines[1], C, { exact: true }); if (!b) unknownBase = nameLines[1]; out.push(b || nameLines[1]); }
     } else if (r === 'rare') {
       out.push(nameLines[0]);
-      if (nameLines[1]) { const b = findBase(nameLines[1], C); if (!b) unknownBase = nameLines[1]; out.push(b || nameLines[1]); }
+      if (nameLines[1]) { const b = findBase(nameLines[1], C, { exact: true }); if (!b) unknownBase = nameLines[1]; out.push(b || nameLines[1]); }
+    } else if (r === 'magic' || r === 'normal') {
+      // a normal item's name is its base; a magic one's holds it between the affix words, which are left out
+      const b = findBase(nameLines[0], C, { exact: r === 'normal', group });
+      if (!b) unknownBase = nameLines[0];
+      out.push(b || nameLines[0]);
+      for (const l of nameLines.slice(1)) out.push(C.bases.get(l.toLowerCase()) || l);
     } else {
-      // magic, normal, currency, gems...: the name holds the base, the affix words are left out
-      const b = findBase(nameLines[0], C) || (nameLines[1] && findBase(nameLines[1], C));
-      if (!b && (r === 'magic' || r === 'normal')) unknownBase = nameLines[0];
+      // currency, gems...: the name is the base
+      const b = C.bases.get(nameLines[0].toLowerCase()) || (nameLines[1] && C.bases.get(nameLines[1].toLowerCase()));
       out.push(b || nameLines[0]);
       for (const l of nameLines.slice(1)) out.push(C.bases.get(l.toLowerCase()) || l);
     }
@@ -333,12 +396,13 @@ function toEnglish(raw, compiled) {
     if (block === 0) {
       let m;
       if ((m = line.match(/^Gegenstandsklasse:\s*(.+)$/))) {
-        const c = CLASSES[m[1].trim().toLowerCase()];
+        const c = own(CLASSES, m[1].trim().toLowerCase());
         if (!c) unknownClass = m[1].trim();
+        group = (c && own(CLASS_GROUP, c)) || null;
         out.push(`Item Class: ${c || m[1].trim()}`); continue;
       }
       if ((m = line.match(/^Seltenheit:\s*(.+)$/))) {
-        rarity = RARITIES[m[1].trim().toLowerCase()] || m[1].trim();
+        rarity = own(RARITIES, m[1].trim().toLowerCase()) || m[1].trim();
         out.push(`Rarity: ${rarity}`); continue;
       }
       if (CANNOT_USE_DE.test(line)) { out.push('You cannot use this item. Its stats will be ignored'); continue; }
@@ -348,7 +412,7 @@ function toEnglish(raw, compiled) {
     if (inReminder) { out.push(line); if (/\)\s*$/.test(line)) inReminder = false; continue; }
     if (line.startsWith('(')) { out.push(line); if (!/\)\s*$/.test(line)) inReminder = true; continue; }
     if (line.startsWith('{')) { out.push(translateHeader(line)); continue; }
-    const whole = WHOLE_LINES[line.toLowerCase()];
+    const whole = own(WHOLE_LINES, line.toLowerCase());
     if (whole) { out.push(whole); continue; }
     const prop = translateProperty(line);
     if (prop) { out.push(prop); continue; }
@@ -372,8 +436,10 @@ function toEnglish(raw, compiled) {
     out.push(line);
   }
   if (block === 0) flushNames();
-  const ok = !unknownClass && !(missing.length && missing.length / Math.max(1, mods) > 1 / 3);
-  return { text: out.join('\n'), missing, unknownClass, unknownBase, mods, ok };
+  const why = unknownClass ? 'class'
+    : unknownBase && BASE_MATTERS.has(group) ? 'base'
+      : missing.length && missing.length / Math.max(1, mods) > 1 / 3 ? 'mods' : null;
+  return { text: out.join('\n'), missing, unknownClass, unknownBase, unknownUnique, mods, ok: !why, why };
 }
 
-module.exports = { isGerman, buildDictionary, compile, toEnglish, translateHeader, skeleton, CLASSES, RARITIES, PROPERTIES };
+module.exports = { isGerman, buildDictionary, compile, toEnglish, translateHeader, skeleton, findBase, isDictionary, DICT_VERSION, CLASSES, CLASS_GROUP, RARITIES, PROPERTIES };

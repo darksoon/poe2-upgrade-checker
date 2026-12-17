@@ -108,6 +108,7 @@ const C = {
   get createPopup() { return M.popup.createPopup; },
   get DEFAULT_HOTKEY() { return M.hotkeys.DEFAULT_HOTKEY; },
   get evaluate() { return M.evaluate.evaluate; },
+  get unsureIfUnread() { return M.evaluate.unsureIfUnread; },
   get fetchListings() { return M.results.fetchListings; },
   get fetchViaPage() { return M.results.fetchViaPage; },
   get G() { return M.pob.G; },

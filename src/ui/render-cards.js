@@ -18,6 +18,7 @@
         <div class="meta">${R.esc(it.baseType && it.baseType !== it.name ? it.baseType + ' · ' : '')}${R.esc(tier || it.itemClass || '')}</div>
         ${opts.closable ? '<button class="x" id="closeBtn" title="Close">×</button>' : ''}
         <div class="verdict ${vc}"><span class="badge">${vt}</span>${c.all ? `<span class="dim">for your build: ${R.esc(c.all.text)}</span>` : ''}</div>
+        ${window.unreadHtml(it)}
         ${r.pending ? '<div class="note"><span class="spinner"></span> Checking the mods with Path of Building…</div>' : ''}
         ${r.noBuild ? '<div class="dim small">Load your Path of Building build on My gear and each mod is worked out for your character.</div>' : ''}
         ${r.pobError ? `<div class="note">${R.esc(r.pobError)}</div>` : ''}
@@ -136,6 +137,7 @@
         ${r.savedAs ? `<div class="auto-saved small">${r.savedAs.same ? `✓ Already saved as your ${R.esc(r.savedAs.slot)}` : `✓ Saved as your ${R.esc(r.savedAs.slot)}${r.savedAs.was ? ` (was ${R.esc(r.savedAs.was)})` : ''} <button class="link" id="equipUndo">Undo</button>`}</div>` : ''}
         ${r.savePick ? `<div class="auto-saved small">Which one is it? Click <b>Set as …</b> below (both slots hold other items).</div>` : ''}
         ${r.autoSaved ? `<div class="auto-saved small" title="It's the item you have saved as your ${R.esc(r.autoSaved.slot)} (same base, item level${rarity === 'rare' || unique ? ' and name' : ' and mods'}), changed since. The verdict above is against your gear before this change.">✓ Saved as your ${R.esc(r.autoSaved.slot)}: it changed since you last saved it</div>` : ''}
+        ${window.unreadHtml(it)}
         ${lossBanner}
         ${window.atQualityHtml(r)}
         ${r.ninja ? window.ninjaLine(r.ninja, advWord) : ''}

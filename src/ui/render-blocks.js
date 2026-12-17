@@ -30,6 +30,15 @@
     return `${risk}<div class="charch"><span class="dim" title="Totals from your saved gear; resistances use the totals from Path of Building / My gear">If you equip it:</span> ${shown.map((x) => `<span class="cc ${x.cls}">${x.html}</span>`).join('')}</div>`;
   };
 
+  // A German copy with mod lines that couldn't be translated: the verdict leaves them out, so it's said
+  // (the lines themselves in the tooltip). it.unreadLines: set by features/items.js
+  window.unreadHtml = function (it) {
+    const lines = (it && it.unreadLines) || [];
+    if (!lines.length) return '';
+    const n = lines.length;
+    return `<div class="risks unread" title="${R.esc(`Not read: ${lines.join(' · ')}`)}">${window.ICON.warn} ${n} line${n === 1 ? '' : 's'} of this item couldn't be read from the German client – the verdict leaves ${n === 1 ? 'it' : 'them'} out.</div>`;
+  };
+
   // Big red warning for resistances an item drops off (or further under) the cap.
   // rows: [{ el, from, to, max }] (PoB) or the app's own res rows ({ label, from, to, cap })
   window.resLossBanner = function (rows, o) {
