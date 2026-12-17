@@ -89,6 +89,20 @@ test('PoB2 1.0: a Shadow trap build from a .build file loads on the 1.0 tree and
   assert.ok(g.after.Life > g.before.Life && g.after.ColdResistTotal > g.before.ColdResistTotal);
 });
 
+test('PoB2 and PoB1: the weighted trade search ends up as { query: { stats: [weight group] } } in the app', { skip: skip1 || skip2, timeout: 180000 }, async () => {
+  // newer PoBs hand over the bare query table; pobQueryFor reads q.query.stats after normalizing
+  const { normalizePobQuery } = require('../src/core/pobquery');
+  await e2.loadBuild(fx('pob2-minimal.xml'));
+  await e1.loadBuild(fx('pob1/berserker-3_29.xml'));
+  for (const [eng, slot] of [[e2, 'Gloves'], [e1, 'Ring 1']]) {
+    const r = await eng.makeQuery({ slot, weights: [{ stat: 'TotalEHP', weightMult: 1 }] });
+    assert.strictEqual(r.ok, true, r.error);
+    const q = normalizePobQuery(r.query, r.error);
+    const wg = q.query.stats.find((g) => g.type === 'weight');
+    assert.ok(wg && wg.filters.length > 0, `${slot}: ` + JSON.stringify(q).slice(0, 300));
+  }
+});
+
 test('PoB1: links per slot, bows drop a shield, newer trees and timeless jewels', { skip: skip1, timeout: 180000 }, async () => {
   const xml = fx('pob1/berserker-3_29.xml');
   let r = await e1.loadBuild(xml);

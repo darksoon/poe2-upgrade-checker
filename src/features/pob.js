@@ -9,6 +9,7 @@ const trade = require('../core/trade');
 const gamesLib = require('../core/games');
 const { SLOT_GROUPS } = require('../core/slots');
 const resLib = require('../core/resists');
+const { normalizePobQuery } = require('../core/pobquery');
 const ROOT = path.join(__dirname, '..'); // src
 
 module.exports = function (C) {
@@ -289,7 +290,7 @@ module.exports = function (C) {
     if (hit && Date.now() - hit.at < 15 * 60000) return hit.r;
     const t0 = Date.now();
     const r = await eng.makeQuery({ slot: pobSlotName, weights, jewelType });
-    r.query = typeof r.query === 'string' ? JSON.parse(r.query) : r.query;
+    r.query = normalizePobQuery(r.query, r.error);
     C.log(`pob: built a ${slot} search in ${Date.now() - t0} ms (${((r.query.query.stats || []).find((g) => g.type === 'weight') || { filters: [] }).filters.length} weighted stats)`);
     pobQueries.set(ck, { at: Date.now(), r });
     return r;
