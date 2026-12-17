@@ -138,7 +138,7 @@
     const diff = yours != null ? g.score - yours : null;
     const cmp = diff == null ? '' : ` · yours ${yours} <b class="${diff > 0 ? 'pos' : diff < 0 ? 'neg' : ''}">(${diff > 0 ? '+' : ''}${diff})</b>`;
     const contrib = (g.contributions || []).slice(0, 8).map((c) => `<div class="gc"><span>${R.esc(c.label)}${c.source === 'socket' ? ' (rune)' : ''}</span><span class="dim">${c.quality}% roll</span><b>+${c.points}</b></div>`).join('');
-    const detail = `<div class="dim gs-one">How good this item is for your build in this slot (100 = about the best it can roll). Points per stat:</div>${contrib}${g.missing && g.missing.length ? `<div class="note">Missing: ${R.esc(g.missing.join(', '))}</div>` : ''}${g.wasted && g.wasted.length ? `<div class="dim">Not useful to your build: ${R.esc(g.wasted.join(', '))}</div>` : ''}${g.resNote ? `<div class="dim">${R.esc(g.resNote)}</div>` : ''}`;
+    const detail = `<div class="dim gs-one">How good this item is for your build in this slot (100 = about the best it can roll${g.level ? ` at level ${R.esc(g.level)}` : ''}). Points per stat:</div>${contrib}${g.missing && g.missing.length ? `<div class="note">Missing: ${R.esc(g.missing.join(', '))}</div>` : ''}${g.wasted && g.wasted.length ? `<div class="dim">Not useful to your build: ${R.esc(g.wasted.join(', '))}</div>` : ''}${g.resNote ? `<div class="dim">${R.esc(g.resNote)}</div>` : ''}`;
     return `<div class="gear"><span class="gs g-${R.esc(g.grade)}" title="${R.esc(g.buildName || '')}">${g.score} ${R.esc(g.grade)}</span>
       <span>Gear score${cmp}</span> <button class="link gear-why" data-why="${idSuffix || 'x'}">why?</button></div>
       <div class="gear-detail hidden" data-whybox="${idSuffix || 'x'}">${detail}</div>`;
@@ -196,7 +196,8 @@
       const d = r1(a - b);
       return `<tr><td>${R.esc(l)}${roll.get(l) ? ` <span class="dim">${roll.get(l)}% roll</span>` : ''}</td><td class="r">${r1(a) || '–'}</td>${ge ? `<td class="r dim">${r1(b) || '–'}</td><td class="r ${d > 0 ? 'pos' : d < 0 ? 'neg' : 'dim'}">${d > 0 ? '+' : ''}${d || '0'}</td>` : ''}</tr>`;
     }).join('');
-    const scale = g.ideal ? ` Points are out of ${Math.round(g.ideal)} for a perfect item here, then scaled to 100.` : '';
+    const scale = (g.ideal ? ` Points are out of ${Math.round(g.ideal)} for a perfect item here, then scaled to 100.` : '')
+      + (g.level ? ` Levelling: rolls are judged against the best that drops at level ${R.esc(g.level)}.` : '');
     return `<div class="dim gs-one">How good this item is for your build in this slot (0–100).${scale}</div>
       <table class="gs-table"><tr><th>Stat</th><th class="r">This</th>${ge ? '<th class="r">Yours</th><th class="r">±</th>' : ''}</tr>${rows || '<tr><td class="dim" colspan="4">None of its stats count for your build in this slot.</td></tr>'}</table>
       ${g.missing && g.missing.length ? `<div class="note">Missing: ${R.esc(g.missing.join(', '))}</div>` : ''}

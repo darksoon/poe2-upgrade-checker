@@ -49,7 +49,8 @@ modified version of it.
 ## Parts that are not covered by this licence
 
 - **Path of Building** (vendor/pob, vendor/pob1): the Path of Building Community projects, MIT
-  licence, kept with their own LICENSE.md.
+  licence, kept with their own LICENSE.md. src/data/levelcurve.json (the levelling gear score's
+  table) is made from Path of Building 2's mod and base data by tools/level-curve.js.
 - **League start route data** (src/data/routes): the routes come from exile-leveling by HeartofPhos
   (PoE1, with its quest gem rewards and vendors) and Splitstone by its contributors (PoE2), both MIT licence; their notices are in
   src/data/routes/LICENSES.md.
