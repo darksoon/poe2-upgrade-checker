@@ -118,7 +118,11 @@ module.exports = function (C) {
     hotkeyProblems: C.hotkeyProblems(),
   })));
 
-  ipcMain.handle('evaluate:text', (_e, text) => {
+  ipcMain.handle('evaluate:text', async (_e, pasted) => {
+    // German game text is read in English (src/core/locale.js)
+    const en = await C.toEnglish(String(pasted || ''));
+    if (!en.ok) return { ok: false, reason: en.reason };
+    const text = en.text;
     const item = parseItem(text);
     if (!item) return { ok: false, reason: 'That doesn\'t look like Path of Exile item text. In game, hover an item and press Ctrl+C.' };
     // an item from the other game is judged against that game's character, as F2 would

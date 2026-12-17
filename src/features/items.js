@@ -7,6 +7,7 @@ const { clipboard, screen, ipcMain } = require('electron');
 const gamesLib = require('../core/games');
 const gearLib = require('../core/gearscore');
 const { parseItem } = require('../core/parser');
+const localeLib = require('../core/locale');
 const mapLib = require('../core/mapcheck');
 const equipMatch = require('../core/equipmatch');
 const { SLOT_GROUPS } = require('../core/slots');
@@ -91,7 +92,23 @@ module.exports = function (C) {
   let clipWrites = 0; // writes still landing: the poller mustn't mistake the old text for a new copy
   async function clipWrite(text) { clipWrites++; try { await clipboard.writeText(String(text)); return true; } catch (_) { return false; } finally { clipWrites--; } }
 
-  function handleItemText(text, source, sent, mode) {
+  // A German game client's copy is turned into English first (the parser, the trade site's stats and
+  // Path of Building all read English); the clipboard keeps the game's own text.
+  async function handleItemText(text, source, sent, mode) {
+    if (!localeLib.isGerman(text)) return handleItemTextNow(text, source, sent, mode, text);
+    if (source === 'hotkey') C.showResult({ ok: false, loading: true, reason: 'Reading item…' });
+    const r = await C.toEnglish(text);
+    if (!r.ok) {
+      const tagged = text.endsWith(TAG) ? text : text + TAG; C.lastClip = tagged; clipWrite(tagged);
+      // your own Ctrl+C on something that isn't gear (a gem, a map of a class not known yet): no popup
+      if (source === 'clipboard' && r.unknownClass) { C.log('clipboard: German item of an unknown class, no popup'); return true; }
+      C.showResult({ ok: false, reason: r.reason });
+      return true;
+    }
+    return handleItemTextNow(r.text, source, sent, mode, text);
+  }
+
+  function handleItemTextNow(text, source, sent, mode, original) {
     const item = parseItem(text);
     if (!item) {
       C.log(`${source}: clipboard is not item text (${String(text).length} characters)`); // never log what you copied: it may be private
@@ -100,7 +117,7 @@ module.exports = function (C) {
     const game = followGame(text, sent);
     if (game && !gamesLib.gameOf(game).supported) {
       // a PoE1 item: say so instead of judging it against your PoE2 gear
-      C.lastClip = text;
+      C.lastClip = original;
       C.log(`${source}: ${gamesLib.gameOf(game).short} item "${item.name}" (${item.itemClass}) – not supported yet`);
       if (source === 'clipboard' && !item.slot) return true;
       C.showResult({ ok: false, reason: `That's a ${gamesLib.gameOf(game).name} item. Support for ${gamesLib.gameOf(game).short} is being built: for now the app only judges Path of Exile 2 items. Your PoE2 characters and gear are kept separate.` });
@@ -111,7 +128,7 @@ module.exports = function (C) {
     if ((game || C.store.activeGame()) === 'poe1' && C.isFlaskClass(item)) item.slot = 'Flask';
     // Tag the clipboard so copying the same item again still counts as a change.
     // (Just a trailing line break; pasting into the trade site / PoB is unaffected.)
-    { const tagged = text.endsWith(TAG) ? text : text + TAG; C.lastClip = tagged; clipWrite(tagged).then((ok) => { if (!ok && C.lastClip === tagged) C.lastClip = text; }); }
+    { const tagged = original.endsWith(TAG) ? original : original + TAG; C.lastClip = tagged; clipWrite(tagged).then((ok) => { if (!ok && C.lastClip === tagged) C.lastClip = original; }); }
     if (!item.slot && source === 'clipboard') {
       // you copied currency, a gem, a map... with plain Ctrl+C: no popup
       C.log(`clipboard: ${item.itemClass} "${item.name}" – not gear, no popup`);
@@ -171,7 +188,7 @@ module.exports = function (C) {
     try { text = await clipRead(); } finally { polling = false; }
     if (hotkeyBusy || clipWrites || !text || text === C.lastClip) return; // the hotkey started while we were reading: it handles it
     C.lastClip = text;
-    if (/^Item Class:/i.test(text.trim())) handleItemText(text, 'clipboard');
+    if (/^Item Class:/i.test(text.trim()) || localeLib.isGerman(text)) handleItemText(text, 'clipboard').catch((err) => C.log('clipboard: ' + (err.stack || err)));
   }
 
   // Why a hotkey press found no item, in words you can act on. sent: the key sender's answer
@@ -236,7 +253,7 @@ module.exports = function (C) {
         text = await waitForText(1250); // the game can be slow to fill the clipboard when it's busy
       }
       if (text && mode !== 'price') C.hotkeyTiming = { pressed: pressedAt, sent: sentAt, text: Date.now() };
-      if (text && handleItemText(text, 'hotkey', sent, mode)) return;
+      if (text && await handleItemText(text, 'hotkey', sent, mode)) return;
       C.hotkeyTiming = null;
       // Nothing copied: put the old clipboard back and say why.
       await clipWrite(before || '');
