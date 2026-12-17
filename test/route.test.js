@@ -194,6 +194,27 @@ test('route: which character an area says is playing', () => {
   assert.strictEqual(R.judgeArea(route, steps, steps.length - 1, 'MapHive', 80, { level: 70 }), null);
 });
 
+test('route: league zones off the route are nobody in particular', () => {
+  const route = R.load('poe2'); const steps = R.flatten(route);
+  const at = steps.findIndex((s) => s.in === 'g1_7');
+  const me = { level: 12 };
+  // PoE2 1.0's league mechanics (from a real log): neither you nor someone else
+  for (const a of ['Conquerors_Carver', 'Conquerors_Foundry', 'Abyss_Depths_2', 'Sanctum_1_Foyer_1']) {
+    assert.strictEqual(R.judgeArea(route, steps, at, a, 13, me), null, a);
+  }
+  // without the character's level, the known league zones are still neutral
+  assert.strictEqual(R.judgeArea(route, steps, at, 'Abyss_Depths_2', 13, null), null);
+  // far above your level: a character further on
+  assert.strictEqual(R.judgeArea(route, steps, at, 'Abyss_Depths_2', 70, me), 'other');
+  // an unknown side area at your level is neutral, far below or unknown level isn't
+  assert.strictEqual(R.judgeArea(route, steps, at, 'SomeNewLeague_Arena', 14, me), null);
+  assert.strictEqual(R.judgeArea(route, steps, at, 'SomeNewLeague_Arena', 14, null), 'other');
+  assert.strictEqual(R.judgeArea(route, steps, at, 'SomeNewLeague_Arena', 75, me), 'other');
+  // campaign areas and maps keep their verdict
+  assert.strictEqual(R.judgeArea(route, steps, at, 'MapHive', 13, me), 'other');
+  assert.strictEqual(R.judgeArea(route, steps, at, 'G3_1', 33, me), 'other');
+});
+
 test('route: XP penalty band and the PoE1 multiplier', () => {
   // band: 3 + level/16 rounded down, either way
   assert.deepStrictEqual(R.xpPenalty('poe1', 20, 18), { band: 4, gap: 2, past: 0, side: null, xp: 1 });

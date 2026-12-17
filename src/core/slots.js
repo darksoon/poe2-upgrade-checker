@@ -98,4 +98,15 @@ function visibleJewels(equipped) {
   return JEWEL_SLOTS.slice(0, Math.min(JEWEL_MAX, Math.max(JEWEL_SHOWN, last + 1)));
 }
 
-module.exports = { SLOTS, JEWEL_SLOTS, JEWEL_MAX, JEWEL_SHOWN, visibleJewels, MAIN_SLOTS, EXTRA_SLOTS, SLOT_GROUPS, WEAKEST_OF, slotForClass, isTwoHanded, groupOf };
+// An empty slot as an item to find upgrades for (gear score searches): no stats, so anything your
+// build wants beats it. Only slots whose item class is clear; a weapon or offhand slot could hold
+// any kind of weapon, shield, focus or quiver, so those give null.
+const EMPTY_CLASS = { Helmet: 'Helmets', 'Body Armour': 'Body Armours', Gloves: 'Gloves', Boots: 'Boots', Belt: 'Belts', Amulet: 'Amulets', Ring: 'Rings' };
+function emptySlotItem(slot) {
+  const g = groupOf(slot);
+  const cls = EMPTY_CLASS[g];
+  if (!cls) return null;
+  return { name: `your empty ${g.toLowerCase()} slot`, slot: g, itemClass: cls, rarity: 'Rare', stats: {}, lines: [], emptySlot: true };
+}
+
+module.exports = { emptySlotItem, SLOTS, JEWEL_SLOTS, JEWEL_MAX, JEWEL_SHOWN, visibleJewels, MAIN_SLOTS, EXTRA_SLOTS, SLOT_GROUPS, WEAKEST_OF, slotForClass, isTwoHanded, groupOf };

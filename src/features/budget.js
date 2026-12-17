@@ -5,7 +5,7 @@ const { ipcMain } = require('electron');
 const trade = require('../core/trade');
 const rates = require('../core/rates');
 const gearLib = require('../core/gearscore');
-const { SLOT_GROUPS, WEAKEST_OF } = require('../core/slots');
+const { SLOT_GROUPS, WEAKEST_OF, emptySlotItem } = require('../core/slots');
 const pobVerdict = require('../core/pobverdict');
 const attrLib = require('../core/attributes');
 
@@ -117,7 +117,10 @@ module.exports = function (C) {
   // loosened step by step until something is listed; 'weights' = beats your
   // item by your stat weights.
   ipcMain.handle('trade:quick', C.inGame(async (_e, target, mode, extra) => {
-    const item = C.resolveItem(target);
+    let item = C.resolveItem(target);
+    // Find upgrades by gear score for an empty slot: anything your build wants there is an upgrade
+    // (not with Path of Building, and not for a weapon or offhand slot, whose item kind isn't known)
+    if (!item && mode === 'upgrade' && typeof target === 'string' && C.gearScoreOn() && !C.pobOn()) item = emptySlotItem(target);
     if (!item) return { ok: false, error: `Nothing saved for ${typeof target === 'string' ? target : 'that item'} yet.` };
     let d;
     try { d = await C.loadTradeData(false); } catch (err) {

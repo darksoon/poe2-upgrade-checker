@@ -78,7 +78,10 @@ function gearOpts() {
       if (rs[el] != null && rs[el] < cap && tweaks[`${El} res`] == null) tweaks[`${El} res`] = 2;
     }
   }
-  return { build: store.settings.build || gearLib.DEFAULT_BUILD, ignore: (k) => ignoreLib.isIgnored(rules, k), tweaks };
+  // levelling mode: judge against what drops at your level (the same level Find upgrades searches at)
+  const lv = store.settings.leveling;
+  const level = lv && lv.on && Number(lv.level) > 0 ? Math.min(100, Math.round(Number(lv.level))) : 0;
+  return { build: store.settings.build || gearLib.DEFAULT_BUILD, ignore: (k) => ignoreLib.isIgnored(rules, k), tweaks, ...(level ? { level } : {}) };
 }
 
 // resistance names in the gear score's tweaks -> in the resistances

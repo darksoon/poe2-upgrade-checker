@@ -8,9 +8,14 @@
 // add nothing (they're listed as "wasted").
 
 const { statSources } = require('./trade');
+const { levelScale } = require('./levelcurve');
 
 // imp / cap can be a number or { Slot: n, default: n }.
 const pick = (v, slot) => (v && typeof v === 'object' ? (v[slot] != null ? v[slot] : (v.default != null ? v.default : 0)) : v || 0);
+// A stat's excellent roll on a slot. With a level (opts.level, levelling mode) it's scaled to what
+// can drop at that level (core/levelcurve); without one it's the endgame number above.
+const capOf = (e, slot, opts) => pick(e.cap, slot) * (opts && opts.level > 0 ? levelScale(e, slot, opts.level).factor : 1);
+const reachable = (e, slot, opts) => !(opts && opts.level > 0) || levelScale(e, slot, opts.level).reachable;
 
 const RES = (el) => ({ test: new RegExp(`^#% to ${el} Resistance$`), label: `${el} res`, key: `#% to ${el} Resistance`, res: el, imp: { Weapon: 0, Jewel: 0, default: 4 }, cap: 45 });
 
@@ -273,10 +278,11 @@ function gearScore(item, opts) {
     const sample = { 'Fire res': '#% to Fire Resistance', 'Cold res': '#% to Cold Resistance', 'Lightning res': '#% to Lightning Resistance', 'Chaos res': '#% to Chaos Resistance', Life: '# to maximum Life', Mana: '# to maximum Mana', Intelligence: '# to Intelligence' }[e.label];
     if (sample && ignore(sample)) return false;
     // capped resistances don't count towards a perfect item either
-    if (e.res && need && need[e.res] != null && need[e.res] < pick(e.cap, slot) * 0.25) return false;
+    if (e.res && need && need[e.res] != null && need[e.res] < capOf(e, slot, opts) * 0.25) return false;
     return true;
   });
-  const ideal = usable.map((e) => impOf(e)).sort((a, b) => b - a).slice(0, K).reduce((a, b) => a + b, 0) || 1;
+  // levelling: a stat that can't roll at your level yet isn't part of a perfect item (or "missing")
+  const ideal = usable.filter((e) => reachable(e, slot, opts)).map((e) => impOf(e)).sort((a, b) => b - a).slice(0, K).reduce((a, b) => a + b, 0) || 1;
 
   const st = item.stats || {};
   const hasBaseDef = st['[Base] Armour'] || st['[Base] Evasion Rating'] || st['[Base] Energy Shield'];
@@ -296,7 +302,7 @@ function gearScore(item, opts) {
       // a downside on a stat the build wants ("-20% to Chaos Resistance") costs points
       const e = usable.find((en) => en.test.test(x.key));
       if (!e) continue;
-      const cap = pick(e.cap, slot) || 1;
+      const cap = capOf(e, slot, opts) || 1;
       const points = impOf(e) * Math.max(-1, x.value / cap) * (COND.test(x.key) ? 0.6 : 1);
       penalties.push({ key: x.key, label: e.label, value: x.value, points: Math.round(points * 10) / 10, source: x.source });
       continue;
@@ -316,7 +322,7 @@ function gearScore(item, opts) {
       continue;
     }
     const imp = impOf(e);
-    const cap = pick(e.cap, slot) || 1;
+    const cap = capOf(e, slot, opts) || 1;
     let value = x.value;
     if (e.res && resLeft && resLeft[e.res] != null && value > resLeft[e.res]) {
       resNotes.push(need[e.res] > 0 ? `${e.res} res: you only need ${Math.round(need[e.res])} more to cap – the rest doesn't count.` : `${e.res} res: you're already capped – it doesn't count.`);
@@ -340,12 +346,14 @@ function gearScore(item, opts) {
   const total = contributions.reduce((a, c) => a + c.points, 0) + penalties.reduce((a, c) => a + c.points, 0);
   const score = Math.max(0, Math.min(100, Math.round((100 * total) / ideal)));
   const missing = usable
-    .filter((e) => !used.has(e))
+    .filter((e) => !used.has(e) && reachable(e, slot, opts))
     .sort((a, b) => impOf(b) - impOf(a))
     .slice(0, 3)
     .filter((e) => impOf(e) >= 5)
     .map((e) => e.label);
-  return { score, grade: grade(score), slot, build: opts.build || DEFAULT_BUILD, buildName: build.name, contributions, penalties, wasted, missing, ideal: Math.round(ideal * 10) / 10, resNote: [...new Set(resNotes)].join(' ') || null };
+  const out = { score, grade: grade(score), slot, build: opts.build || DEFAULT_BUILD, buildName: build.name, contributions, penalties, wasted, missing, ideal: Math.round(ideal * 10) / 10, resNote: [...new Set(resNotes)].join(' ') || null };
+  if (opts.level > 0) out.level = Math.round(opts.level); // judged against what drops at this level
+  return out;
 }
 
 // Is this stat something the build wants on this slot? (used to colour the
@@ -357,7 +365,7 @@ function usefulness(slotIn, key, opts) {
   const e = build.stats.find((en) => en.test.test(key));
   if (!e) return 0;
   const imp = pick(e.imp, slot);
-  const cap = pick(e.cap, slot) || 1;
+  const cap = capOf(e, slot, opts) || 1;
   return imp > 0 ? imp / cap : 0; // points per unit of the stat
 }
 
@@ -369,7 +377,8 @@ function topStats(slotIn, n, opts) {
   const tw = (opts && opts.tweaks) || {};
   return build.stats
     .filter((e) => e.key && !e.res)
-    .map((e) => ({ key: e.key, label: e.label, imp: pick(e.imp, slot) * (tw[e.label] != null ? Number(tw[e.label]) : 1), cap: pick(e.cap, slot) }))
+    .filter((e) => reachable(e, slot, opts))
+    .map((e) => ({ key: e.key, label: e.label, imp: pick(e.imp, slot) * (tw[e.label] != null ? Number(tw[e.label]) : 1), cap: capOf(e, slot, opts) }))
     .filter((e) => e.imp >= 4)
     .sort((a, b) => b.imp - a.imp)
     .slice(0, n || 2);
@@ -391,7 +400,9 @@ function searchWeights(slotIn, opts) {
     if (!(imp > 0)) continue;
     if (e.key && ignore(e.key)) continue;
     if (e.res && need && need[e.res] != null && need[e.res] <= 0) continue;
-    const cap = pick(e.cap, slot) || 1;
+    // levelling: excellent rolls at your level, and nothing that can't roll there yet
+    if (!reachable(e, slot, opts)) continue;
+    const cap = capOf(e, slot, opts) || 1;
     out.push({ label: e.label, test: e.test, key: e.key || null, w: imp / cap, imp, cap, res: e.res || null, need: e.res && need ? need[e.res] : null });
   }
   return out;

@@ -52,6 +52,11 @@ module.exports = function (C) {
           // a few points either way is noise: only +6 or more is a real upgrade
           r.verdict = r.delta >= 6 ? 'upgrade' : r.delta >= 3 ? 'small' : r.delta <= -3 ? 'downgrade' : 'same';
         }
+      } else if (!r.isEquipped) {
+        // an empty slot scores 0: the gain is the item's whole gear score (stays EMPTY SLOT), so
+        // listings for an empty slot rank by gear score, not by your stat weights
+        r.delta = r.gear.score;
+        r.pct = null;
       }
     } else {
       r.scoreMode = 'weights';
