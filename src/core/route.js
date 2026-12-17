@@ -88,8 +88,22 @@ function pidOf(line) { const m = String(line || '').match(PID); return m ? m[1] 
 //   other: an area the route doesn't have (maps, the endgame) while the campaign isn't done; an area of
 //     the route far from the step it's on; an area far above the character's level
 //   owner: an area of the route near the step it's on, at a level the character can be in
+//   null too: a side area off the route at the character's level (a league mechanic's zone)
 const LEVEL_GAP = 15; // rushing, you can be this far under an area's level
 const BEHIND = 40; // going back this many steps (a waypoint to an earlier zone) still counts
+// League mechanics open their own zones from campaign areas, at about the area's level. PoE2 1.0's log
+// names them like "Conquerors_Carver", "Abyss_…", "Sanctum_1_Foyer_1"; none of them is on the route.
+const LEAGUE_AREA = /^(conquerors|abyss|sanctum)_/;
+// an area that isn't campaign or endgame: a league zone, or any other side area at your level.
+// Campaign areas (PoE2 "G3_1", PoE1 "1_2_3") and maps keep their old verdict: off the route is someone else.
+function sideArea(x, areaLevel, owner) {
+  if (/^(g\d+_|\d+_\d+)/.test(x) || /^map/.test(x)) return false;
+  const lv = owner && Number(owner.level);
+  const al = Number(areaLevel) || 0;
+  if (lv && al && al > lv + LEVEL_GAP) return false; // far above you: a character further on
+  if (LEAGUE_AREA.test(x)) return true;
+  return !!(lv && al && al >= lv - LEVEL_GAP); // an unknown side area about your level
+}
 function judgeArea(route, steps, current, area, areaLevel, owner) {
   const x = norm(area);
   if (!x) return null;
@@ -97,7 +111,7 @@ function judgeArea(route, steps, current, area, areaLevel, owner) {
   const done = (current || 0) >= steps.length - 1;
   const at = [];
   steps.forEach((s, i) => { if (norm(s.in) === x || norm(s.to) === x) at.push(i); });
-  if (!at.length) return done ? null : 'other';
+  if (!at.length) return done || sideArea(x, areaLevel, owner) ? null : 'other';
   if (owner && owner.level && areaLevel && areaLevel > owner.level + LEVEL_GAP) return 'other';
   const from = Math.max(0, (current || 0) - BEHIND); const to = (current || 0) + AHEAD;
   return at.some((i) => i >= from && i <= to) ? 'owner' : 'other';
