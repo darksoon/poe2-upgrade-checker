@@ -1,0 +1,9 @@
+Gegenstandsklasse: Stapelbare Währung
+Seltenheit: Währung
+Identifikationsrolle
+--------
+Stapelgröße: 1/40
+--------
+Identifiziert einen Gegenstand.
+--------
+Rechtsklicke auf diesen Gegenstand und linksklicke dann zum Anwenden auf einen nicht identifizierten Gegenstand.

@@ -1,0 +1,9 @@
+Gegenstandsklasse: Stapelbare Währung
+Seltenheit: Währung
+Erhabene Sphäre
+--------
+Stapelgröße: 1/20
+--------
+Ergänzt einen seltenen Gegenstand durch einen neuen zufälligen Modifikator.
+--------
+Rechtsklicke auf diesen Gegenstand und linksklicke dann zum Anwenden auf einen seltenen Gegenstand. Seltene Gegenstände können bis zu sechs zufällige Modifikatoren haben.

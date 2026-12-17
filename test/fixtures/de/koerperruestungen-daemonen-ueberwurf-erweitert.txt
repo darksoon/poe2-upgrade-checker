@@ -1,0 +1,25 @@
+Gegenstandsklasse: Körperrüstungen
+Seltenheit: Selten
+Dämonen-Überwurf
+Weihgewand
+--------
+Energieschild: 115 (augmented)
+--------
+Erfordert: Stufe 33, 54 Int
+--------
+Gegenstandsstufe: 38
+--------
+{ Präfix-Modifikator "Des Priors" (Level: 5) — Leben, Energieschild }
+20(14-20)% erhöhter Energieschild
++18(11-19) zu maximalem Leben
+{ Präfix-Modifikator "Des Diakons" (Level: 6) — Energieschild }
++6(4-7) zu maximalem Energieschild
+9(6-13)% erhöhter Energieschild
+{ Entweiht Präfix-Modifikator "Der Viscountess" (Level: 6) }
++38(38-42) zu Wille
+{ Suffix-Modifikator "des Salamanders" (Level: 7) — Elementar, Feuer, Widerstand }
++12(11-15)% zu Feuerwiderstand
+{ Suffix-Modifikator "der Windbö" (Level: 7) — Elementar, Blitz, Widerstand }
++15(11-15)% zu Blitzwiderstand
+{ Suffix-Modifikator "der Robbe" (Level: 8) — Elementar, Kälte, Widerstand }
++9(6-10)% zu Kältewiderstand

@@ -244,6 +244,7 @@ const C = {
   get syncBuild() { return M.build.syncBuild; },
   get tg() { return M.pob.tg; },
   get toggleResults() { return M.results.toggleResults; },
+  get toEnglish() { return M.locale.toEnglish; },
   get trade() { return trade; },
   get tradeDataBy() { return M.search.tradeDataBy; },
   get tradePrice() { return M.worth.tradePrice; },
@@ -261,6 +262,7 @@ M.guard = require('./app/guard')(C);
 M.pob = require('./features/pob')(C);
 M.evaluate = require('./features/evaluate')(C);
 M.popup = require('./features/popup')(C);
+M.locale = require('./features/locale')(C);
 M.items = require('./features/items')(C);
 M.hotkeys = require('./features/hotkeys')(C);
 M.gear = require('./features/gear')(C);

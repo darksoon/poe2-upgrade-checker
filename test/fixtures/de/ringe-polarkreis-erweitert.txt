@@ -1,0 +1,25 @@
+Gegenstandsklasse: Ringe
+Seltenheit: Einzigartig
+Polarkreis
+Saphirring
+--------
+Erfordert: Stufe 12
+--------
+Gegenstandsstufe: 68
+--------
+{ Impliziter Modifikator — Elementar, Kälte, Widerstand }
++29(20-30)% zu Kältewiderstand
+--------
+{ Einzigartiger Modifikator — Schaden, Elementar, Kälte }
+26(20-30)% erhöhter Kälteschaden
+{ Einzigartiger Modifikator — Mana }
++50(40-60) zu maximalem Mana
+{ Einzigartiger Modifikator — Attribut }
++11(10-15) zu Stärke
+{ Einzigartiger Modifikator }
+Gegner, die durch Eure Treffer unterkühlt werden, können zerschmettert werden, als ob sie eingefroren wären — Nicht skalierbarer Wert
+--------
+Ich herrsche über den Norden,
+Habe das Vermächtnis verdient
+Immer wieder, was auch geschieht
+Soll ewig erklingen Meginords Lied!

@@ -1,0 +1,22 @@
+Gegenstandsklasse: Amulette
+Seltenheit: Selten
+Hypnotisches Herz
+Lapisamulett
+--------
+Erfordert: Stufe 17
+--------
+Gegenstandsstufe: 25
+--------
+{ Impliziter Modifikator — Attribut }
++15(10-15) zu Intelligenz
+--------
+{ Präfix-Modifikator "Quicklebendiges" (Level: 7) — Leben }
++33(30-39) zu maximalem Leben
+{ Entweiht Präfix-Modifikator "Der Dame" (Level: 5) }
++33(30-33) zu Wille
+{ Suffix-Modifikator "des Kampfes" (Level: 3) — Angriff }
++1 zur Stufe aller Nahkampf-Fertigkeiten
+{ Suffix-Modifikator "des Fuchses" (Level: 6) — Attribut }
++16(13-16) zu Geschick
+{ Suffix-Modifikator "der Aufregung" (Level: 6) — Mana }
+16(10-19)% erhöhte Manaregenerations-Rate
