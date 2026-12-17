@@ -53,6 +53,8 @@ function isTown(route, id) {
 // so a message that says "Generating level" or "is now level" can't move the route)
 const GENERATING = /\] Generating level (\d+) area "([^"]+)"/;
 const LEVEL_UP = /\] : (\S+) \(([^)]+)\) is now level (\d+)/;
+// the German client: ": Name (Schamane) hat Stufe 39 erreicht." / ": Name wurde getötet."
+const LEVEL_UP_DE = /\] : (\S+) \(([^)]+)\) hat Stufe (\d+) erreicht/;
 // Who is playing. The log never names the character you log in with: it says when the game starts,
 // when it connects to the login server (logging in, or back from the character list) and when it's
 // disconnected; it names your character only when it levels up, gets a quest reward or dies.
@@ -60,13 +62,13 @@ const LOG_OPEN = /\*{5} LOG FILE OPENING \*{5}/;
 const LOGIN = /\] (?:Async connecting to \S*login\S*|Connected to \S*login\S* in )/i;
 const DISCONNECT = /\] Abnormal disconnect/;
 const RECEIVED = /\] : (\S+) has received /;
-const SLAIN = /\] : (\S+) has been slain\./;
+const SLAIN = /\] : (\S+) (?:has been slain|wurde getötet)\./;
 const PID = /\[[A-Z]+ Client (\d+)\]/;
 function parseLine(line) {
   const s = String(line || '');
   let m = s.match(GENERATING);
   if (m) return { kind: 'area', areaLevel: Number(m[1]), area: m[2] };
-  m = s.match(LEVEL_UP);
+  m = s.match(LEVEL_UP) || s.match(LEVEL_UP_DE);
   if (m) return { kind: 'level', character: m[1], className: m[2], level: Number(m[3]) };
   m = s.match(RECEIVED);
   if (m) return { kind: 'named', character: m[1], how: 'reward' };

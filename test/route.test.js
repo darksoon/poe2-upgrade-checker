@@ -166,9 +166,13 @@ test('route: the log lines that say who is playing', () => {
   assert.deepStrictEqual(L(': MercyPop has received +10% to [Resistances|Cold Resistance].'), { kind: 'named', character: 'MercyPop', how: 'reward' });
   assert.deepStrictEqual(L(': MercyPop has been slain.'), { kind: 'named', character: 'MercyPop', how: 'slain' });
   assert.deepStrictEqual(L(': Lorauktas (Disciple of Varashta) is now level 94'), { kind: 'level', character: 'Lorauktas', className: 'Disciple of Varashta', level: 94 });
+  // the German client (lines from a real PoE2 1.0 Client.txt)
+  assert.deepStrictEqual(L(': Wanderin (Schamane) hat Stufe 39 erreicht.'), { kind: 'level', character: 'Wanderin', className: 'Schamane', level: 39 });
+  assert.deepStrictEqual(L(': Wanderin wurde getötet.'), { kind: 'named', character: 'Wanderin', how: 'slain' });
   // chat never counts
   assert.strictEqual(L('@From Bob: Connected to mel.login.pathofexile2.com in 1ms.'), null);
   assert.strictEqual(L('#Bob: : MercyPop has been slain.'), null);
+  assert.strictEqual(L('#Bob: : Fake (Schamane) hat Stufe 90 erreicht.'), null);
   assert.strictEqual(R.pidOf('2026/10/28 13:22:14 1 abc [DEBUG Client 16048] Generating level 1 area "G1_1" with seed 1'), '16048');
 });
 
