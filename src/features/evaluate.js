@@ -110,6 +110,13 @@ module.exports = function (C) {
     }
     // unidentified: the mods are hidden, so there's nothing honest to say about it for your build yet
     if (item.unidentified && !r.isEquipped) { r.verdict = 'unjudged'; r.delta = null; r.pct = null; r.unjudged = 'Unidentified: its mods are hidden. Identify it, then press the hotkey again.'; }
+    unsureIfUnread(r, item);
+    return r;
+  }
+  // a German copy with mod lines that couldn't be read: the verdict leaves them out, so an upgrade is
+  // only "upgrade, but…" (the popup says why: render-blocks.js unreadHtml)
+  function unsureIfUnread(r, item) {
+    if (r && item && item.unreadLines && item.unreadLines.length && !r.isEquipped && (r.verdict === 'upgrade' || r.verdict === 'small')) r.verdict = 'risky';
     return r;
   }
 
@@ -117,5 +124,6 @@ module.exports = function (C) {
     gearScoreOn,
     gearOf,
     evaluate,
+    unsureIfUnread,
   };
 };

@@ -179,3 +179,179 @@ test('locale: unknown "Key: value" lines become info lines, never mods', () => {
   const r = de('Gegenstandsklasse: Ringe\nSeltenheit: Selten\nX\nGoldring\n--------\nPrüfgröße: 12\n--------\n+20 zu maximalem Leben');
   assert.deepStrictEqual(Object.keys(r.item.stats), ['# to maximum Life']);
 });
+
+// ---------- the base, the unread lines and the download (December 2026 review, M1/M2/N9-N13) ----------
+
+// a small dictionary: bases with the item list's group, as buildDictionary makes them
+const small = L.compile({
+  v: L.DICT_VERSION,
+  stats: [['# zu maximalem Leben', '# to maximum Life'], ['#% zu Kältewiderstand', '#% to Cold Resistance'], ['#% zu Feuerwiderstand', '#% to Fire Resistance']],
+  bases: [
+    ['Römersandalen', 'Lattice Sandals', 'armour'], ['Ring', 'Ring', 'accessory'], ['Saphirring', 'Sapphire Ring', 'accessory'],
+    ['Legierte Armbrust', 'Alloy Crossbow', 'weapon'], ['Armbrust', 'Simple Crossbow', 'weapon'], ['Wegstein (Level 12)', 'Waystone (Tier 12)', 'map'],
+  ],
+  uniques: [],
+});
+const head = (cls, rarity, ...names) => [`Gegenstandsklasse: ${cls}`, `Seltenheit: ${rarity}`, ...names, '--------'].join('\n');
+
+test('locale: a rare or unique item\'s base must be known as it is, else it is turned down', () => {
+  // "Runengeschmiedete Römersandalen" isn't in the list: no "Lattice Sandals" from the end of its name
+  const r = L.toEnglish(head('Stiefel', 'Selten', 'Blut Antrieb', 'Runengeschmiedete Römersandalen') + '\n+20 zu maximalem Leben', small);
+  assert.strictEqual(r.ok, false); assert.strictEqual(r.why, 'base');
+  assert.strictEqual(r.unknownBase, 'Runengeschmiedete Römersandalen');
+  assert.doesNotMatch(r.text, /Lattice Sandals/);
+  const u = L.toEnglish(head('Stiefel', 'Einzigartig', 'Irgendwas', 'Runengeschmiedete Römersandalen') + '\n+20 zu maximalem Leben', small);
+  assert.strictEqual(u.ok, false); assert.strictEqual(u.why, 'base');
+  // the known base, as it is: read
+  const k = L.toEnglish(head('Stiefel', 'Selten', 'Blut Antrieb', 'Römersandalen') + '\n+20 zu maximalem Leben', small);
+  assert.strictEqual(k.ok, true); assert.strictEqual(parseItem(k.text).baseType, 'Lattice Sandals');
+  // a normal item's name is its base: also only as it is
+  assert.strictEqual(L.toEnglish(head('Stiefel', 'Normal', 'Runengeschmiedete Römersandalen'), small).why, 'base');
+  assert.strictEqual(parseItem(L.toEnglish(head('Stiefel', 'Normal', 'Römersandalen'), small).text).name, 'Lattice Sandals');
+});
+
+test('locale: a magic item\'s base is a whole word of its name, from its own item class', () => {
+  // "Ring" is in "des Ringers", but neither a whole word nor a crossbow
+  const m = L.toEnglish(head('Armbrüste', 'Magisch', 'Legierte Armbrust des Ringers') + '\n+20 zu maximalem Leben', small);
+  assert.strictEqual(m.ok, true); assert.strictEqual(parseItem(m.text).name, 'Alloy Crossbow');
+  assert.strictEqual(parseItem(L.toEnglish(head('Armbrüste', 'Magisch', 'Scharfe Legierte Armbrust des Ringers'), small).text).name, 'Alloy Crossbow');
+  // the longest base that fits wins ("Legierte Armbrust", not "Armbrust")
+  assert.strictEqual(L.findBase('Legierte Armbrust des Ringers', small, { group: 'weapon' }), 'Alloy Crossbow');
+  assert.strictEqual(L.findBase('Robuster Saphirring der Robbe', small, { group: 'accessory' }), 'Sapphire Ring');
+  // never a base from another class, never a part of a word
+  assert.strictEqual(L.findBase('Kühner Bogen des Ringers', small, { group: 'weapon' }), null);
+  assert.strictEqual(L.findBase('Kühner Bogen des Ringers', small, { group: 'accessory' }), null, '"ring" in "Ringers" is no word');
+  assert.strictEqual(L.findBase('Ring des Ringers', small, { group: 'weapon' }), null, 'a ring is no crossbow');
+  // a magic piece of gear whose base isn't found is turned down
+  const n = L.toEnglish(head('Bögen', 'Magisch', 'Kühner Bogen des Ringers') + '\n+20 zu maximalem Leben', small);
+  assert.strictEqual(n.ok, false); assert.strictEqual(n.why, 'base'); assert.strictEqual(n.unknownBase, 'Kühner Bogen des Ringers');
+  // an older cache without groups: whole words still count
+  const old = L.compile({ stats: [], bases: [['Ring', 'Ring'], ['Legierte Armbrust', 'Alloy Crossbow']], uniques: [] });
+  assert.strictEqual(L.findBase('Legierte Armbrust des Ringers', old, {}), 'Alloy Crossbow');
+  assert.strictEqual(L.findBase('Kühner Bogen des Ringers', old, {}), null);
+});
+
+test('locale: an unknown base of something that isn\'t gear doesn\'t stop it being read', () => {
+  const w = L.toEnglish(head('Wegsteine', 'Selten', 'Dunkle Tiefe', 'Wegstein (Level 13)') + '\n+20 zu maximalem Leben', small);
+  assert.strictEqual(w.ok, true); assert.strictEqual(w.unknownBase, 'Wegstein (Level 13)');
+});
+
+test('locale: a few unread mod lines are kept for the popup; more than a third are turned down', () => {
+  const one = L.toEnglish(head('Ringe', 'Selten', 'X', 'Saphirring') + '\n+20 zu maximalem Leben\n+9% zu Kältewiderstand\n+1 zu Stufe aller Zauber', small);
+  assert.strictEqual(one.ok, true); assert.strictEqual(one.why, null);
+  assert.deepStrictEqual(one.missing, ['+1 zu Stufe aller Zauber']);
+  const two = L.toEnglish(head('Ringe', 'Selten', 'X', 'Saphirring') + '\n+20 zu maximalem Leben\n+9% zu Kältewiderstand\n+1 zu Stufe aller Zauber\n+5 zu Unfug', small);
+  assert.strictEqual(two.ok, false); assert.strictEqual(two.why, 'mods');
+});
+
+test('locale: the tables don\'t answer with Object\'s own keys; "Stä" in the requirements is read', () => {
+  const r = L.toEnglish(head('Ringe', 'Selten', 'X', 'Saphirring') + '\nconstructor: 5\nErfordert: Stufe 19, 14 Stä, 14 Ges\n--------\n+20 zu maximalem Leben', small);
+  assert.doesNotMatch(r.text, /native code|function/);
+  assert.match(r.text, /^Requires: Level 19, 14 Str, 14 Dex$/m);
+  assert.strictEqual(L.toEnglish('Gegenstandsklasse: constructor\nSeltenheit: Selten\nX', small).why, 'class');
+  assert.strictEqual(L.toEnglish(head('Ringe', 'toString', 'X', 'Saphirring'), small).ok, true);
+});
+
+test('locale: the dictionary keeps each base\'s group, and its form is checked', () => {
+  const d = L.buildDictionary({
+    deStats: { result: [{ id: 'explicit', entries: [{ id: 's1', text: '# zu maximalem Leben' }] }] },
+    enStats: { result: [{ id: 'explicit', entries: [{ id: 's1', text: '# to maximum Life' }] }] },
+    deItems: { result: [{ id: 'accessory', entries: [{ type: 'Goldring' }] }, { id: 'weapon', entries: [{ type: 'Legierte Armbrust' }] }] },
+    enItems: { result: [{ id: 'accessory', entries: [{ type: 'Gold Ring' }] }, { id: 'weapon', entries: [{ type: 'Alloy Crossbow' }] }] },
+  });
+  assert.strictEqual(d.v, L.DICT_VERSION);
+  assert.deepStrictEqual(d.bases, [['Goldring', 'Gold Ring', 'accessory'], ['Legierte Armbrust', 'Alloy Crossbow', 'weapon']]);
+  assert.ok(L.isDictionary(d));
+  assert.ok(!L.isDictionary({ v: 2, stats: {}, bases: [], uniques: [] }), 'stats not a list');
+  assert.ok(!L.isDictionary({ v: 2, stats: [[1, 2]], bases: [], uniques: [] }));
+  assert.ok(!L.isDictionary(null));
+  // every class the table knows has a group or is meant to have none (currency, gems, soul cores)
+  const none = Object.values(L.CLASSES).filter((c) => !L.CLASS_GROUP[c]);
+  assert.deepStrictEqual(none.sort(), ['Skill Gems', 'Soul Cores', 'Stackable Currency', 'Support Gems']);
+});
+
+// features/locale.js with a stand-in for Electron: the download, the cache and the unread lines
+const Module = require('module');
+const os = require('os');
+const tmpDirs = [];
+test.after(() => { for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true }); });
+function localeFeature(fetch, now) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'poeuc-locale-'));
+  tmpDirs.push(dir);
+  const fake = { app: { getPath: () => dir, getVersion: () => '1.2.3' }, net: { fetch } };
+  const load = Module._load;
+  Module._load = function (req, ...rest) { return req === 'electron' ? fake : load.call(this, req, ...rest); };
+  const file = require.resolve('../src/features/locale');
+  delete require.cache[file];
+  try { return { dir, f: require(file)({ log: () => {} }, { now }) }; } finally { Module._load = load; delete require.cache[file]; }
+}
+const API_DATA = {
+  'de.pathofexile.com/api/trade2/data/stats': { result: [{ id: 'explicit', entries: [{ id: 's1', text: '# zu maximalem Leben' }, { id: 's2', text: '#% zu Kältewiderstand' }, { id: 's3', text: '#% zu Feuerwiderstand' }] }] },
+  'www.pathofexile.com/api/trade2/data/stats': { result: [{ id: 'explicit', entries: [{ id: 's1', text: '# to maximum Life' }, { id: 's2', text: '#% to Cold Resistance' }, { id: 's3', text: '#% to Fire Resistance' }] }] },
+  'de.pathofexile.com/api/trade2/data/items': { result: [{ id: 'accessory', entries: [{ type: 'Saphirring' }] }] },
+  'www.pathofexile.com/api/trade2/data/items': { result: [{ id: 'accessory', entries: [{ type: 'Sapphire Ring' }] }] },
+};
+const answer = (body, status) => ({ ok: !status, status: status || 200, statusText: status ? 'Service Unavailable' : 'OK', headers: { get: () => null }, text: async () => JSON.stringify(body) });
+
+test('locale download: its own User-Agent without a contact, one request after the other, unread lines handed on', async () => {
+  const seen = [];
+  const { f } = localeFeature(async (url, o) => { seen.push({ url, ua: o.headers['User-Agent'] }); return answer(API_DATA[url.replace(/^https:\/\//, '')]); });
+  const r = await f.toEnglish(head('Ringe', 'Selten', 'X', 'Saphirring') + '\n+20 zu maximalem Leben\n+9% zu Kältewiderstand\n+1 zu Stufe aller Zauber');
+  assert.strictEqual(r.ok, true, r.reason);
+  assert.deepStrictEqual(r.unread, ['+1 zu Stufe aller Zauber']);
+  assert.strictEqual(seen.length, 4);
+  for (const s of seen) { assert.strictEqual(s.ua, 'poe-upgrade-checker-fork/1.2.3'); assert.doesNotMatch(s.ua, /@|contact/i); }
+  const base = await f.toEnglish(head('Ringe', 'Selten', 'X', 'Rubinring') + '\n+20 zu maximalem Leben');
+  assert.strictEqual(base.ok, false); assert.match(base.reason, /base "Rubinring" isn't known/);
+});
+
+test('locale download: after a failure the site is left alone for five minutes', async () => {
+  let t = 1e12; let calls = 0;
+  const { f } = localeFeature(async () => { calls++; return answer({}, 503); }, () => t);
+  const item = head('Ringe', 'Selten', 'X', 'Saphirring') + '\n+20 zu maximalem Leben';
+  const a = await f.toEnglish(item);
+  assert.strictEqual(a.ok, false); assert.match(a.reason, /couldn't be loaded/);
+  assert.strictEqual(calls, 1, 'the first failure stops the other three requests');
+  t += 60 * 1000;
+  assert.strictEqual((await f.toEnglish(item)).ok, false);
+  assert.strictEqual(calls, 1, 'no new requests within five minutes');
+  t += 5 * 60 * 1000;
+  await f.toEnglish(item);
+  assert.strictEqual(calls, 2, 'tried again after five minutes');
+});
+
+test('locale download: a cache of the wrong form is fetched again; an older one is kept while the site is down', async () => {
+  let up = true; let calls = 0;
+  const { dir, f } = localeFeature(async (url) => { calls++; return up ? answer(API_DATA[url.replace(/^https:\/\//, '')]) : answer({}, 503); });
+  const cache = path.join(dir, 'locale-de.json');
+  fs.writeFileSync(cache, JSON.stringify({ v: L.DICT_VERSION, fetchedAt: Date.now(), stats: 'no', bases: [], uniques: [] }));
+  assert.strictEqual((await f.toEnglish(head('Ringe', 'Selten', 'X', 'Saphirring') + '\n+20 zu maximalem Leben')).ok, true);
+  assert.strictEqual(calls, 4);
+  // an older version's cache (no groups), the site down: used as it is
+  up = false; calls = 0;
+  fs.writeFileSync(cache, JSON.stringify({ v: 1, fetchedAt: Date.now(), stats: [['# zu maximalem Leben', '# to maximum Life']], bases: [['Saphirring', 'Sapphire Ring']], uniques: [] }));
+  // (a new instance has its own folder: the cache is copied there)
+  const g = localeFeature(async () => { calls++; return answer({}, 503); });
+  fs.copyFileSync(cache, path.join(g.dir, 'locale-de.json'));
+  const r = await g.f.toEnglish(head('Ringe', 'Selten', 'X', 'Saphirring') + '\n+20 zu maximalem Leben');
+  assert.strictEqual(r.ok, true, r.reason);
+  assert.strictEqual(calls, 1);
+});
+
+test('locale: an item with unread lines is "upgrade, but…" at most, and the popup says why', () => {
+  const ev = require('../src/features/evaluate')({});
+  const item = { unreadLines: ['+1 zu Stufe aller Zauber'] };
+  assert.strictEqual(ev.unsureIfUnread({ verdict: 'upgrade' }, item).verdict, 'risky');
+  assert.strictEqual(ev.unsureIfUnread({ verdict: 'small' }, item).verdict, 'risky');
+  assert.strictEqual(ev.unsureIfUnread({ verdict: 'downgrade' }, item).verdict, 'downgrade');
+  assert.strictEqual(ev.unsureIfUnread({ verdict: 'upgrade' }, {}).verdict, 'upgrade');
+  assert.strictEqual(ev.unsureIfUnread({ verdict: 'upgrade', isEquipped: true }, item).verdict, 'upgrade');
+  // the line in the popup (render-blocks.js, run without a browser)
+  const vm = require('vm');
+  const window = { ICON: { warn: '!' }, RENDER: { esc: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;') } };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'render-blocks.js'), 'utf8'), { window });
+  assert.strictEqual(window.unreadHtml({}), '');
+  assert.match(window.unreadHtml(item), /1 line of this item couldn't be read from the German client – the verdict leaves it out\./);
+  assert.match(window.unreadHtml({ unreadLines: ['a', 'b'] }), /2 lines of this item .* leaves them out\./);
+  assert.match(window.unreadHtml(item), /title="Not read: \+1 zu Stufe aller Zauber"/);
+});

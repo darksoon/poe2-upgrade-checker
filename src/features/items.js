@@ -105,15 +105,17 @@ module.exports = function (C) {
       C.showResult({ ok: false, reason: r.reason });
       return true;
     }
-    return handleItemTextNow(r.text, source, sent, mode, text);
+    return handleItemTextNow(r.text, source, sent, mode, text, r.unread);
   }
 
-  function handleItemTextNow(text, source, sent, mode, original) {
+  // unread: mod lines a German copy had that couldn't be translated (the verdict leaves them out)
+  function handleItemTextNow(text, source, sent, mode, original, unread) {
     const item = parseItem(text);
     if (!item) {
       C.log(`${source}: clipboard is not item text (${String(text).length} characters)`); // never log what you copied: it may be private
       return false;
     }
+    if (unread && unread.length) item.unreadLines = unread.slice();
     const game = followGame(text, sent);
     if (game && !gamesLib.gameOf(game).supported) {
       // a PoE1 item: say so instead of judging it against your PoE2 gear

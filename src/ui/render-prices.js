@@ -182,6 +182,7 @@
         <div class="name ${R.esc((it.rarity || '').toLowerCase())}">${R.esc(it.name || '')}</div>
         ${base ? `<div class="meta">${R.esc(base)}</div>` : ''}
         ${opts.closable ? '<button class="x" id="closeBtn" title="Close">×</button>' : ''}
+        ${window.unreadHtml ? window.unreadHtml(it) : ''}
         ${body}
       </div>`;
     const c = el.querySelector('#closeBtn');

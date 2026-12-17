@@ -125,6 +125,7 @@ module.exports = function (C) {
     const text = en.text;
     const item = parseItem(text);
     if (!item) return { ok: false, reason: 'That doesn\'t look like Path of Exile item text. In game, hover an item and press Ctrl+C.' };
+    if (en.unread && en.unread.length) item.unreadLines = en.unread.slice();
     // an item from the other game is judged against that game's character, as F2 would
     const ig = gamesLib.gameFromItemText(text);
     if (ig && ig !== C.store.activeGame() && !C.store.profileForGame(ig)) return { ok: false, reason: `That's a ${C.G(ig).name} item, and you have no ${C.G(ig).short} character yet. Press F2 on an item in ${C.G(ig).short}, or import a ${C.G(ig).short} build on My gear, to make one.` };
