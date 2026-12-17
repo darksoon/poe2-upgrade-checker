@@ -11,6 +11,7 @@ const { SLOT_GROUPS } = require('../core/slots');
 const resLib = require('../core/resists');
 const { normalizePobQuery } = require('../core/pobquery');
 const levelingLib = require('../core/leveling');
+const attrLib = require('../core/attributes');
 const ROOT = path.join(__dirname, '..'); // src
 
 module.exports = function (C) {
@@ -169,7 +170,7 @@ module.exports = function (C) {
         }
         const j = pobVerdict.judge(r.before, r.after, pobWeights());
         // Path of Building's own list of what changes (its item tooltip's lines), shown under the verdict
-        if (j) { j.slot = idx[k][1]; if (r.lines) j.lines = r.lines; gearBreaks(j, list[idx[k][0]].item, req[k].slot); per[idx[k][0]].push(j); }
+        if (j) { j.slot = idx[k][1]; if (r.lines) j.lines = r.lines; gearBreaks(j, list[idx[k][0]].item, req[k].slot); attrNeed(j, list[idx[k][0]].item, r.after); per[idx[k][0]].push(j); }
       });
     }
     const out = per.map((arr) => pobVerdict.best(arr));
@@ -231,6 +232,18 @@ module.exports = function (C) {
     }
     const wep = C.store.equipped.Weapon;
     if (/^Quivers?$/i.test(item.itemClass || '') && wep && !/^Bows?$/i.test(wep.itemClass || '')) add('Quivers only work with a bow, and your weapon isn\'t one', true);
+  }
+  // "Needs 24 more Strength than you have": the item's own requirements against your attributes with it
+  // on (Path of Building's Str/Dex/Int after the swap, so what the item you take off gave is already gone
+  // and what this one gives is counted). Path of Building calculates as if you could use it anyway.
+  function attrNeed(j, item, after) {
+    const need = attrLib.shortfall(attrLib.requirementsOf(item), after);
+    if (!need.length) return;
+    j.attrNeed = need;
+    j.attrNote = attrLib.shortfallText(need);
+    // the verdict's "Not enough Strength to use your gear" says the same when this item asks for the
+    // most of it: said once, in the clearer words
+    j.breaks = j.breaks.filter((b) => !need.some((x) => b.startsWith(`Not enough ${x.name} to use your gear`) && !(Number(after && after[`Req${x.key}`]) > x.need)));
   }
   // PoE1 flasks and tinctures: Path of Building tries them in each of your five flask slots
   const isFlaskClass = (item) => !!item && /flask|tincture/i.test(item.itemClass || '');
