@@ -244,10 +244,11 @@ async function saveLeveling() {
   const level = Math.max(1, Math.min(100, Math.round(Number($('#levelCap').value) || 0))) || null;
   const rv = $('#levelRes').value;
   const res = rv === 'auto' || rv === 'build' ? rv : Number(rv);
-  // keep what isn't on the page (the act the log last saw, logPen, is kept by the main process: the
-  // copy here can be older)
+  // keep what isn't on the page (the act the log last saw and whose level-ups it follows, logPen and
+  // logChar, are kept by the main process: the copy here can be older)
   const prev = { ...((state && state.settings && state.settings.leveling) || {}) };
   delete prev.logPen;
+  delete prev.logChar;
   await window.api.setSetting('leveling', { ...prev, on: $('#levelOn').checked && !!level, level, fromLog: $('#levelFromLog').checked, res, attrs: $('#levelAttrs').checked });
   state = await window.api.getState();
   $('#levelFromPob').classList.toggle('hidden', !state.charLevel || level === state.charLevel);

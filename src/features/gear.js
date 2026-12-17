@@ -140,7 +140,17 @@ module.exports = function (C) {
     }
     const prevLeveling = C.store.settings.leveling;
     // where the log last saw you (its penalty) isn't on the page: keep it
-    if (key === 'leveling' && value && typeof value === 'object' && value.logPen === undefined && prevLeveling && prevLeveling.logPen != null) value = { ...value, logPen: prevLeveling.logPen };
+    // (and whose level-ups it follows) – but only while the level comes from the log
+    if (key === 'leveling' && value && typeof value === 'object') {
+      if (value.fromLog) {
+        if (value.logPen === undefined && prevLeveling && prevLeveling.logPen != null) value = { ...value, logPen: prevLeveling.logPen };
+        if (value.logChar === undefined && prevLeveling && prevLeveling.logChar) value = { ...value, logChar: prevLeveling.logChar };
+      } else if (value.logPen !== undefined || value.logChar !== undefined) {
+        value = { ...value };
+        delete value.logPen;
+        delete value.logChar;
+      }
+    }
     C.store.setSetting(key, value);
     if (key === 'build') C.store.setSetting('buildPicked', true); // you chose it: PoB imports won't change it
     if (key === 'startWithWindows') C.applyLoginItem();
@@ -242,10 +252,13 @@ module.exports = function (C) {
   }
   // Levelling with "level from the game's log": a level-up or a new area from Client.txt moves the
   // level and the act's resistance penalty (core/leveling). The log is the current game's.
-  function levelingFromLog(game, e) {
+  function levelingFromLog(game, e, routeChar, replay) {
     if (game !== C.store.activeGame()) return false;
     const prev = C.store.settings.leveling;
-    const next = levelingLib.fromLog(prev, e);
+    // your character: the one this profile is linked to, else the route's
+    const profile = C.store.listProfiles().find((p) => p.id === C.store.data.activeProfile);
+    const own = (profile && profile.gameChar) || routeChar || null;
+    const next = levelingLib.fromLog(prev, e, own, { adopt: !replay });
     if (!next) return false;
     C.store.setSetting('leveling', next);
     if (next.level !== (prev && prev.level)) C.log(`leveling: level ${next.level} from the game's log`);

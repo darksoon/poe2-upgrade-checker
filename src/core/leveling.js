@@ -52,7 +52,8 @@ function resPenaltyFor(lv) {
   const res = lv.res == null ? 'auto' : lv.res;
   if (res === 'build') return null;
   if (res !== 'auto') return PENALTIES.includes(Number(res)) ? Number(res) : null;
-  if (PENALTIES.includes(lv.logPen)) return lv.logPen;
+  // where the log last saw you counts only while the level comes from the log (it goes stale otherwise)
+  if (lv.fromLog && PENALTIES.includes(lv.logPen)) return lv.logPen;
   return penaltyOfLevel(lv.level);
 }
 
@@ -60,35 +61,49 @@ function resPenaltyFor(lv) {
 function withResPenalty(xml, pen) {
   if (typeof xml !== 'string' || !PENALTIES.includes(pen)) return xml;
   const input = `<Input name="resistancePenalty" number="${pen}"/>`;
-  const setIn = (body) => (/<Input\b[^>]*\bname="resistancePenalty"[^>]*\/>/.test(body)
-    ? body.replace(/<Input\b[^>]*\bname="resistancePenalty"[^>]*\/>/, input)
-    : input + body);
+  // (replacements by function: a "$&" or "$'" in the build's text must stay as it is)
+  const PEN = /<Input\b[^>]*\bname="resistancePenalty"[^>]*\/>/;
+  const setIn = (body) => (PEN.test(body) ? body.replace(PEN, () => input) : input + body);
   const cfg = xml.match(/<Config\b([^>]*)>([\s\S]*?)<\/Config>/);
   if (cfg) {
     const active = (cfg[1].match(/\bactiveConfigSet="([^"]*)"/) || [])[1];
+    const idOf = (attrs) => (attrs.match(/\bid="([^"]*)"/) || [])[1];
     let done = false;
-    let inner = cfg[2].replace(/(<ConfigSet\b([^>]*)>)([\s\S]*?)(<\/ConfigSet>)/g, (all, open, attrs, body, close) => {
-      const id = (attrs.match(/\bid="([^"]*)"/) || [])[1];
-      if (done || (active != null && id !== active)) return all;
+    // every config set, open (<ConfigSet …>…</ConfigSet>) or empty (<ConfigSet …/>): the active one
+    // (or the first, when the build names none) gets the penalty
+    let inner = cfg[2].replace(/<ConfigSet\b([^>]*?)(\/>|>([\s\S]*?)<\/ConfigSet>)/g, (all, attrs, rest, body) => {
+      if (done || (active != null && idOf(attrs) !== active)) return all;
       done = true;
-      return open + setIn(body) + close;
+      return rest === '/>' ? `<ConfigSet${attrs}>${input}</ConfigSet>` : `<ConfigSet${attrs}>${setIn(body)}</ConfigSet>`;
     });
-    if (!done) {
-      if (/<ConfigSet\b[^>]*\/>/.test(inner)) inner = inner.replace(/<ConfigSet\b([^>]*)\/>/, `<ConfigSet$1>${input}</ConfigSet>`);
-      else inner = setIn(inner); // an old build: the inputs sit right in <Config>
-    }
-    return xml.replace(cfg[0], `<Config${cfg[1]}>${inner}</Config>`);
+    if (!done && !/<ConfigSet\b/.test(inner)) inner = setIn(inner); // an old build: the inputs sit right in <Config>
+    if (!done && /<ConfigSet\b/.test(inner)) return xml; // the active set isn't there: leave the build alone
+    return xml.replace(cfg[0], () => `<Config${cfg[1]}>${inner}</Config>`);
   }
   // an empty <Config/>, or none at all
-  if (/<Config\b[^>]*\/>/.test(xml)) return xml.replace(/<Config\b([^>]*)\/>/, `<Config$1>${input}</Config>`);
-  return xml.replace(/(<\/PathOfBuilding2?>\s*)$/, `<Config>${input}</Config>$1`);
+  if (/<Config\b[^>]*\/>/.test(xml)) return xml.replace(/<Config\b([^>]*)\/>/, (all, attrs) => `<Config${attrs}>${input}</Config>`);
+  return xml.replace(/(<\/PathOfBuilding2?>\s*)$/, (end) => `<Config>${input}</Config>${end}`);
 }
 
+const sameName = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+
 // A line from the log (core/route parseLine) for the leveling setting: the new setting, or null
-// when nothing changes. Follows whoever is playing (the setting is per game, like the search is).
-function fromLog(lv, e) {
+// when nothing changes.
+// Area lines are always the local player's zone, so they count as they come. Level-ups are also
+// logged for party members, so only your character's count: `own` (the app's linked character or
+// the route's), else the one the log follows already (lv.logChar), else the first one seen live
+// (`opts.adopt`; never while catching up on old log lines, which may be another character's).
+function fromLog(lv, e, own, opts = {}) {
   if (!lv || !lv.on || !lv.fromLog || !e) return null;
-  if (e.kind === 'level' && e.level > 0 && e.level !== Number(lv.level)) return { ...lv, level: Math.min(100, e.level) };
+  if (e.kind === 'level' && e.level > 0) {
+    const mine = own || lv.logChar;
+    if (mine ? !sameName(e.character, mine) : !opts.adopt) return null;
+    const next = { ...lv };
+    if (!mine && e.character) next.logChar = e.character;
+    if (own && !sameName(lv.logChar, own)) next.logChar = own;
+    if (e.level !== Number(lv.level)) next.level = Math.min(100, e.level);
+    return next.level !== lv.level || next.logChar !== lv.logChar ? next : null;
+  }
   if (e.kind === 'area') {
     const pen = penaltyOfArea(e.area, e.areaLevel);
     if (pen != null && pen !== lv.logPen) return { ...lv, logPen: pen };

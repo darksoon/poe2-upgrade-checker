@@ -203,8 +203,8 @@ module.exports = function (C) {
         if (had && (!e || e.kind !== 'login')) { setSession(g, { who: 'unknown', by: 'login', why: 'game restarted' }, replay); changed = true; }
       }
       if (!e) continue;
-      // levelling: whoever is playing, also while catching up on the end of the log (where you are now)
-      if ((e.kind === 'level' || e.kind === 'area') && levelsFromLog() && C.levelingFromLog) { try { if (C.levelingFromLog(g, e)) changed = true; } catch (err) { C.log('leveling: ' + err.message); } }
+      // levelling: your zone and your character's level-ups, also while catching up on the end of the log
+      if ((e.kind === 'level' || e.kind === 'area') && levelsFromLog() && C.levelingFromLog) { try { if (C.levelingFromLog(g, e, progress(g).character || null, replay)) changed = true; } catch (err) { C.log('leveling: ' + err.message); } }
       if (!following) {
         // only reading the log to switch the app's character: the names, nothing about the route
         if (e.kind === 'level' || (e.kind === 'named' && e.how === 'reward')) { noteSeen(g, e); named(g, e.character, e.kind === 'level' ? `level ${e.level}` : e.how, replay); changed = true; }
