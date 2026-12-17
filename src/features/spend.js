@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { app, ipcMain } = require('electron');
+const { emptySlotItem } = require('../core/slots');
 
 // Path of Building ranks listings by value as gain - 0.1 x log10(price in divines), its gain being a
 // ratio (1.05 = 5% better). Ours is in points (about %), so: points - 10 x log10(divines). A price
@@ -192,10 +193,13 @@ module.exports = function (C) {
           row.emptySockets = empty;
         }
         rows.push(row);
-        if (mode === 'gear' && !item) { row.error = 'Nothing saved for this slot: copy what you wear (F2) so it has something to beat.'; continue; }
+        // gear score, nothing saved: an empty slot, so anything your build wants is an upgrade
+        // (a weapon or offhand slot could hold any kind of item, so that one still needs your item)
+        const emptyItem = mode === 'gear' && !item ? emptySlotItem(target) : null;
+        if (mode === 'gear' && !item && !emptyItem) { row.error = 'Nothing saved for this slot: copy what you wear (F2) so it has something to beat.'; continue; }
         try {
           const opts = { statIndex: d.index, filtersData: d.filters, preferLocal: !['Amulet', 'Ring', 'Belt'].includes(target), status: C.store.settings.status, ignoreRules: C.ignoreRules(), game, noOpen: true };
-          const sr = mode === 'pob' ? await C.pobSearch(item || { slot: target, itemClass: target === 'Jewel' ? 'Jewels' : null }, pobSlot, league, budget, opts) : await spendGearSearch(item, pobSlot, league, budget, opts);
+          const sr = mode === 'pob' ? await C.pobSearch(item || { slot: target, itemClass: target === 'Jewel' ? 'Jewels' : null }, pobSlot, league, budget, opts) : await spendGearSearch(item || emptyItem, pobSlot, league, budget, opts);
           if (!sr) { row.soft = true; row.error = mode === 'pob' ? 'No stat in this slot changes your build in Path of Building (check your main skill is set there, then import again).' : 'Your build profile has no stats to search for in this slot.'; continue; }
           if (!sr.ok) { row.error = sr.error || 'The search failed.'; if (sr && (sr.rateLimited || sr.switched)) { stopped = sr.error; break; } continue; }
           const r = sr.r;
