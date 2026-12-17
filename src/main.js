@@ -95,6 +95,7 @@ const C = {
   get applyLoginItem() { return applyLoginItem; },
   get applyPob() { return M.pob.applyPob; },
   get budgetNow() { return M.budget.budgetNow; },
+  get loadAttrStats() { return M.budget.loadAttrStats; },
   get backupTo() { return M.backup.saveTo; },
   get buildTrayMenu() { return buildTrayMenu; },
   get chaosRate() { return M.worth.chaosRate; },

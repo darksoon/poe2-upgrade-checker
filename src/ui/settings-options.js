@@ -210,6 +210,7 @@ function loadBudget() {
   $('#noCorrupted').checked = state.settings.noCorrupted === true;
   $('#levelCap').value = lv.level || state.charLevel || '';
   $('#levelFromLog').checked = !!lv.fromLog;
+  $('#levelAttrs').checked = !!lv.attrs;
   $('#levelRes').value = lv.res == null ? 'auto' : String(lv.res);
   $('#levelResWrap').classList.toggle('hidden', state.game === 'poe1'); // PoE2's act penalty
   $('#levelFromPob').classList.toggle('hidden', !state.charLevel || Number(lv.level) === state.charLevel);
@@ -243,7 +244,11 @@ async function saveLeveling() {
   const level = Math.max(1, Math.min(100, Math.round(Number($('#levelCap').value) || 0))) || null;
   const rv = $('#levelRes').value;
   const res = rv === 'auto' || rv === 'build' ? rv : Number(rv);
-  await window.api.setSetting('leveling', { on: $('#levelOn').checked && !!level, level, fromLog: $('#levelFromLog').checked, res });
+  // keep what isn't on the page (the act the log last saw, logPen, is kept by the main process: the
+  // copy here can be older)
+  const prev = { ...((state && state.settings && state.settings.leveling) || {}) };
+  delete prev.logPen;
+  await window.api.setSetting('leveling', { ...prev, on: $('#levelOn').checked && !!level, level, fromLog: $('#levelFromLog').checked, res, attrs: $('#levelAttrs').checked });
   state = await window.api.getState();
   $('#levelFromPob').classList.toggle('hidden', !state.charLevel || level === state.charLevel);
   budgetHelp();
@@ -251,6 +256,7 @@ async function saveLeveling() {
 $('#levelOn').addEventListener('change', () => { if ($('#levelOn').checked && !$('#levelCap').value && state.charLevel) $('#levelCap').value = state.charLevel; saveLeveling(); });
 $('#levelCap').addEventListener('change', saveLeveling);
 $('#levelFromLog').addEventListener('change', saveLeveling);
+$('#levelAttrs').addEventListener('change', saveLeveling);
 $('#levelRes').addEventListener('change', saveLeveling);
 $('#noCorrupted').addEventListener('change', async () => { await window.api.setSetting('noCorrupted', $('#noCorrupted').checked); });
 $('#levelFromPob').addEventListener('click', () => { $('#levelCap').value = state.charLevel; saveLeveling(); });
