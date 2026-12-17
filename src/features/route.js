@@ -181,7 +181,9 @@ module.exports = function (C) {
   }
 
   // the log is read while following your zones, or to switch the app's character for you
-  const readsLog = () => !!opts().follow || !!C.store.settings.autoSwitchChar;
+  // (or for levelling: your level and the act's resistance penalty from the log)
+  const levelsFromLog = () => { const lv = C.store.settings.leveling; return !!(lv && lv.on && lv.fromLog); };
+  const readsLog = () => !!opts().follow || !!C.store.settings.autoSwitchChar || levelsFromLog();
   // a line named the character playing (levelled up, got a quest reward): the app's character for it
   function named(g, name, why, replay, notName) { if (!replay && C.characterFromLog) { try { C.characterFromLog(g, name, why, notName); } catch (err) { C.log('characters: ' + err.message); } } }
 
@@ -201,6 +203,8 @@ module.exports = function (C) {
         if (had && (!e || e.kind !== 'login')) { setSession(g, { who: 'unknown', by: 'login', why: 'game restarted' }, replay); changed = true; }
       }
       if (!e) continue;
+      // levelling: whoever is playing, also while catching up on the end of the log (where you are now)
+      if ((e.kind === 'level' || e.kind === 'area') && levelsFromLog() && C.levelingFromLog) { try { if (C.levelingFromLog(g, e)) changed = true; } catch (err) { C.log('leveling: ' + err.message); } }
       if (!following) {
         // only reading the log to switch the app's character: the names, nothing about the route
         if (e.kind === 'level' || (e.kind === 'named' && e.how === 'reward')) { noteSeen(g, e); named(g, e.character, e.kind === 'level' ? `level ${e.level}` : e.how, replay); changed = true; }

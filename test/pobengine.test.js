@@ -103,6 +103,18 @@ test('PoB2 and PoB1: the weighted trade search ends up as { query: { stats: [wei
   }
 });
 
+test('PoB2: the act resistance penalty set by levelling mode is what PoB calculates with', { skip: skip2, timeout: 180000 }, async () => {
+  const { withResPenalty } = require('../src/core/leveling');
+  // a plain build as the build planner makes it (it has an empty <Config/>)
+  const BP = require('../src/core/buildplanner');
+  const { xml } = BP.toPob(BP.parse(JSON.stringify({ name: 'Shadow traps', ascendancy: 'Shadow2', passives: [{ id: 'attack_speed2_' }], skills: [{ id: 'Metadata/Items/Gems/SkillGemConcussiveTrap' }] })), { level: 30 });
+  const endgame = await e2.loadBuild(xml); // PoB 2's default: the endgame's -60%
+  const act3 = await e2.loadBuild(withResPenalty(xml, -20));
+  const act1 = await e2.loadBuild(withResPenalty(xml, 0));
+  assert.strictEqual(act3.stats.FireResist - endgame.stats.FireResist, 40, `${endgame.stats.FireResist} -> ${act3.stats.FireResist}`);
+  assert.strictEqual(act1.stats.LightningResist - endgame.stats.LightningResist, 60);
+});
+
 test('PoB1: links per slot, bows drop a shield, newer trees and timeless jewels', { skip: skip1, timeout: 180000 }, async () => {
   const xml = fx('pob1/berserker-3_29.xml');
   let r = await e1.loadBuild(xml);

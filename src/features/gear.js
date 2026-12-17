@@ -10,6 +10,7 @@ const { suggestWeights } = require('../core/autoweights');
 const { parseItem } = require('../core/parser');
 const { SLOTS, SLOT_GROUPS, WEAKEST_OF } = require('../core/slots');
 const resLib = require('../core/resists');
+const levelingLib = require('../core/leveling');
 
 module.exports = function (C) {
   // ---------- shared IPC ----------
@@ -137,6 +138,9 @@ module.exports = function (C) {
       // Custom: the profile it had is kept, for when Custom is turned off again
       if (value === 'off' && C.store.settings.build && C.store.settings.build !== 'off') C.store.setSetting('buildLast', C.store.settings.build);
     }
+    const prevLeveling = C.store.settings.leveling;
+    // where the log last saw you (its penalty) isn't on the page: keep it
+    if (key === 'leveling' && value && typeof value === 'object' && value.logPen === undefined && prevLeveling && prevLeveling.logPen != null) value = { ...value, logPen: prevLeveling.logPen };
     C.store.setSetting(key, value);
     if (key === 'build') C.store.setSetting('buildPicked', true); // you chose it: PoB imports won't change it
     if (key === 'startWithWindows') C.applyLoginItem();
@@ -145,6 +149,9 @@ module.exports = function (C) {
     if (key === 'autoSwitchChar') { C.log(`characters: switch by the game's log ${value ? 'on' : 'off'}`); if (C.routeLogNeedChanged) C.routeLogNeedChanged(); }
     // a guide build that follows your levelling level: its stage moves with it (a moment later, once typing stops)
     if (key === 'leveling') {
+      // the resistance penalty may have changed (PoE2), and the log is read for "level from the log"
+      if (levelingLib.resPenaltyFor(prevLeveling) !== levelingLib.resPenaltyFor(value)) { C.pobSync(); refreshAll(); }
+      if (!!(prevLeveling && prevLeveling.on && prevLeveling.fromLog) !== !!(value && value.on && value.fromLog) && C.routeLogNeedChanged) C.routeLogNeedChanged();
       const src = C.store.buildSource();
       if (src && src.planner && src.type === 'file' && (src.stage === 'level' || src.stage == null)) {
         clearTimeout(C.levelSyncTimer);
@@ -233,6 +240,28 @@ module.exports = function (C) {
     C.notifySettings('game:changed', { game, from: game, character: id });
     return true;
   }
+  // Levelling with "level from the game's log": a level-up or a new area from Client.txt moves the
+  // level and the act's resistance penalty (core/leveling). The log is the current game's.
+  function levelingFromLog(game, e) {
+    if (game !== C.store.activeGame()) return false;
+    const prev = C.store.settings.leveling;
+    const next = levelingLib.fromLog(prev, e);
+    if (!next) return false;
+    C.store.setSetting('leveling', next);
+    if (next.level !== (prev && prev.level)) C.log(`leveling: level ${next.level} from the game's log`);
+    if (levelingLib.resPenaltyFor(next) !== levelingLib.resPenaltyFor(prev)) {
+      C.log(`leveling: resistance penalty ${levelingLib.resPenaltyFor(next)}% (${e.area || 'level ' + e.level})`);
+      C.pobSync(); refreshAll();
+    }
+    // a guide build that follows your level moves its stage too
+    const src = C.store.buildSource();
+    if (next.level !== (prev && prev.level) && src && src.planner && src.type === 'file' && (src.stage === 'level' || src.stage == null)) {
+      clearTimeout(C.levelSyncTimer);
+      C.levelSyncTimer = setTimeout(() => C.syncBuild('stage').catch((err) => C.log('build sync: ' + err.message)), 1500);
+    }
+    C.notifySettings('settings:changed');
+    return true;
+  }
   ipcMain.handle('profiles:rename', (_e, id, name) => { C.store.renameProfile(id, name); C.buildTrayMenu(); return true; });
   ipcMain.handle('profiles:delete', (_e, id) => {
     const ok = C.store.deleteProfile(id);
@@ -263,6 +292,7 @@ module.exports = function (C) {
     autoSaveEquipped,
     equipNow,
     characterFromLog,
+    levelingFromLog,
     notifySettings,
     resolveItem,
     resolveSlotOf,

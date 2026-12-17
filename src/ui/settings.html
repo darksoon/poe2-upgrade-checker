@@ -204,6 +204,20 @@
           <label title="Levelling: every upgrade search (Find upgrades, Where to spend, alerts) only finds items you can wear at this level"><input type="checkbox" id="levelOn"> Levelling: only items I can wear at level</label>
           <input type="number" id="levelCap" class="num" min="1" max="100" step="1" aria-label="Character level">
           <button id="levelFromPob" class="link hidden" title="Use the level of your Path of Building character">use my character's level</button>
+          <label title="Follow the game's log (Client.txt): your level when you level up, and the act you're in for the resistance penalty"><input type="checkbox" id="levelFromLog"> from the game's log</label>
+          <label id="levelResWrap" title="Path of Building 2 calculates with the endgame's -60% resistance penalty unless told otherwise. In the campaign it is 0% in Act 1 and 10% more each act.">Resistance penalty
+            <select id="levelRes" aria-label="Resistance penalty">
+              <option value="auto">for my act (auto)</option>
+              <option value="0">Act 1 (0%)</option>
+              <option value="-10">Act 2 (-10%)</option>
+              <option value="-20">Act 3 (-20%)</option>
+              <option value="-30">Act 4 (-30%)</option>
+              <option value="-40">Act 5 (-40%)</option>
+              <option value="-50">Act 6 (-50%)</option>
+              <option value="-60">Endgame (-60%)</option>
+              <option value="build">as in my build</option>
+            </select>
+          </label>
           <label title="Every upgrade search (Find upgrades, Where to spend, alerts) leaves out corrupted items"><input type="checkbox" id="noCorrupted"> Skip corrupted items</label>
         </div>
       </div>

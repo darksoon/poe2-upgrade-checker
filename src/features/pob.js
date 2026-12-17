@@ -10,6 +10,7 @@ const gamesLib = require('../core/games');
 const { SLOT_GROUPS } = require('../core/slots');
 const resLib = require('../core/resists');
 const { normalizePobQuery } = require('../core/pobquery');
+const levelingLib = require('../core/leveling');
 const ROOT = path.join(__dirname, '..'); // src
 
 module.exports = function (C) {
@@ -88,7 +89,10 @@ module.exports = function (C) {
   }
   function pobOn() { return C.store.settings.usePob !== false && pobEngine().available() && !!pobXml(); }
   let pobSheetGen = 0; // bumped whenever build or gear changes, so the Character page recalculates
-  function pobSync() { pobQueries.clear(); pobSheetGen++; if (pobOn()) pobEngine().setBuild(pobXml(), pobOverrides(), C.store.pobMain()); else if (pobEngine().available()) pobEngine().setBuild(null); } // no build: never keep the last character's
+  // levelling in PoE2: calculate with the act's resistance penalty, not PoB's endgame default (-60%)
+  const resPenaltyNow = () => (tg() === 'poe2' ? levelingLib.resPenaltyFor(C.store.settings.leveling) : null);
+  const pobBuildXml = () => levelingLib.withResPenalty(pobXml(), resPenaltyNow());
+  function pobSync() { pobQueries.clear(); pobSheetGen++; if (pobOn()) pobEngine().setBuild(pobBuildXml(), pobOverrides(), C.store.pobMain()); else if (pobEngine().available()) pobEngine().setBuild(null); } // no build: never keep the last character's
   // each game has its own priorities (store GAME_KEYS); in PoE1 chaos resistance counts by default
   const pobPriorities = () => ({ ...pobVerdict.DEFAULT_PRIORITIES, ...(tg() === 'poe1' ? { chaos: true } : {}), ...(C.store.settings.priorities || {}) });
   // Chaos Inoculation (seen in your PoB build) makes chaos resistance irrelevant

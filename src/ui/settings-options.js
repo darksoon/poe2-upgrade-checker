@@ -209,6 +209,9 @@ function loadBudget() {
   $('#levelOn').checked = !!lv.on;
   $('#noCorrupted').checked = state.settings.noCorrupted === true;
   $('#levelCap').value = lv.level || state.charLevel || '';
+  $('#levelFromLog').checked = !!lv.fromLog;
+  $('#levelRes').value = lv.res == null ? 'auto' : String(lv.res);
+  $('#levelResWrap').classList.toggle('hidden', state.game === 'poe1'); // PoE2's act penalty
   $('#levelFromPob').classList.toggle('hidden', !state.charLevel || Number(lv.level) === state.charLevel);
   budgetHelp();
 }
@@ -238,13 +241,17 @@ $('#budgetMin').addEventListener('input', budgetHelp);
 // leveling mode: upgrade searches only find items you can wear at your level
 async function saveLeveling() {
   const level = Math.max(1, Math.min(100, Math.round(Number($('#levelCap').value) || 0))) || null;
-  await window.api.setSetting('leveling', { on: $('#levelOn').checked && !!level, level });
+  const rv = $('#levelRes').value;
+  const res = rv === 'auto' || rv === 'build' ? rv : Number(rv);
+  await window.api.setSetting('leveling', { on: $('#levelOn').checked && !!level, level, fromLog: $('#levelFromLog').checked, res });
   state = await window.api.getState();
   $('#levelFromPob').classList.toggle('hidden', !state.charLevel || level === state.charLevel);
   budgetHelp();
 }
 $('#levelOn').addEventListener('change', () => { if ($('#levelOn').checked && !$('#levelCap').value && state.charLevel) $('#levelCap').value = state.charLevel; saveLeveling(); });
 $('#levelCap').addEventListener('change', saveLeveling);
+$('#levelFromLog').addEventListener('change', saveLeveling);
+$('#levelRes').addEventListener('change', saveLeveling);
 $('#noCorrupted').addEventListener('change', async () => { await window.api.setSetting('noCorrupted', $('#noCorrupted').checked); });
 $('#levelFromPob').addEventListener('click', () => { $('#levelCap').value = state.charLevel; saveLeveling(); });
 $('#budgetClear').addEventListener('click', () => { $('#budgetMax').value = ''; $('#budgetMin').value = ''; saveBudget(); });
