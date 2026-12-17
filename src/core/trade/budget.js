@@ -4,6 +4,7 @@
 
 const games = require('../games');
 const { CURRENCIES } = require('./similar');
+const attrLib = require('../attributes');
 
 function num(v) { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) && n > 0 ? n : null; }
 
@@ -54,6 +55,16 @@ function applyBudget(body, budget, game) {
     rf.filters = { ...(rf.filters || {}), lvl: { ...((rf.filters || {}).lvl || {}), max: Math.round(lvl) } };
     body.query.filters.req_filters = rf;
   }
+  // and only items you have the Strength, Dexterity and Intelligence for (budget.maxAttrs, core/attributes)
+  const attrs = budget && attrLib.tradeFilters(budget.maxAttrs);
+  if (attrs) {
+    body.query.filters = body.query.filters || {};
+    const rf = body.query.filters.req_filters || { filters: {} };
+    const f = { ...(rf.filters || {}) };
+    for (const [id, v] of Object.entries(attrs)) f[id] = { ...(f[id] || {}), max: v.max };
+    rf.filters = f;
+    body.query.filters.req_filters = rf;
+  }
   // skip corrupted items (unless the search itself asks about corruption, as a price check does)
   if (budget && budget.noCorrupted) {
     body.query.filters = body.query.filters || {};
@@ -68,7 +79,8 @@ function applyBudget(body, budget, game) {
 }
 
 function budgetLabel(budget, game) {
-  const lvl = (budget && Number(budget.maxLevel) > 0 ? ` · lvl ≤ ${Math.round(budget.maxLevel)}` : '') + (budget && budget.noCorrupted ? ' · not corrupted' : '');
+  const attrs = budget && attrLib.capsLabel(budget.maxAttrs);
+  const lvl = (budget && Number(budget.maxLevel) > 0 ? ` · lvl ≤ ${Math.round(budget.maxLevel)}` : '') + (attrs ? ` · ${attrs}` : '') + (budget && budget.noCorrupted ? ' · not corrupted' : '');
   const r = priceLabel(budget, game);
   return r ? r + lvl : lvl ? lvl.slice(3) : null;
 }
