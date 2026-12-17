@@ -1,0 +1,34 @@
+Gegenstandsklasse: Talismane
+Seltenheit: Selten
+Freudloser Gesang
+Rasender Talisman
+--------
+Qualität: +20% (augmented)
+Physischer Schaden: 63-106 (augmented)
+Blitzschaden: 1-25 (lightning)
+Kritische Trefferchance: 8.00%
+Angriffe pro Sekunde: 1.30
+--------
+Erfordert: Stufe 22, 28 Str, 20 Int
+--------
+Fassungen: S S 
+--------
+Gegenstandsstufe: 29
+--------
+28% erhöhter physischer Schaden (rune)
+--------
+{ Präfix-Modifikator "Polierter" (Level: 7) — Schaden, Physisch, Angriff }
+Fügt 11(7-11) bis 18(14-21) physischen Schaden hinzu
+{ Präfix-Modifikator "Bäuerlicher" (Level: 8) — Schaden, Physisch, Angriff }
+15(15-19)% erhöhter physischer Schaden
++16(16-20) zu Treffgenauigkeit
+{ Angefertigt Präfix-Modifikator "Surrender" (Level: 9) — Schaden, Elementar, Blitz, Angriff }
+Fügt 1(1-2) bis 25(17-25) Blitzschaden hinzu
+{ Brüchig Suffix-Modifikator "des Konflikts" (Level: 3) — Angriff }
++3 zur Stufe aller Nahkampf-Fertigkeiten
+{ Suffix-Modifikator "des Erfolgs" (Level: 8) — Leben }
+Erhaltet 4(4-6) Leben pro getötetem Gegner
+{ Suffix-Modifikator "des Studenten" (Level: 7) — Attribut }
++12(9-12) zu Intelligenz
+--------
+Brüchiger Gegenstand

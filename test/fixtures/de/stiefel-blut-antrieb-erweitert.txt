@@ -1,0 +1,26 @@
+Gegenstandsklasse: Stiefel
+Seltenheit: Selten
+Blut-Antrieb
+Verstärkte Eisenschuhe
+--------
+Rüstung: 41
+Ausweichwert: 35
+--------
+Erfordert: Stufe 19, 14 Str, 14 Ges 
+--------
+Gegenstandsstufe: 26
+--------
+{ Präfix-Modifikator "Des Sprinters" (Level: 5) — Geschwindigkeit }
+15% erhöhte Bewegungsgeschwindigkeit
+{ Präfix-Modifikator "Kräftiger" (Level: 6) — Leben }
++44(40-59) zu maximalem Leben
+{ Brüchig Suffix-Modifikator "der Steinhaut" (Level: 9) }
++32(30-49) zur Betäubungsschwelle
+{ Suffix-Modifikator "des Welplings" (Level: 8) — Elementar, Feuer, Widerstand }
++9(6-10)% zu Feuerwiderstand
+{ Suffix-Modifikator "des Ringers" (Level: 7) — Attribut }
++11(9-12) zu Stärke
+{ Präfix-Modifikator "Verhüllter" }
+Entweihtes Präfix
+--------
+Brüchiger Gegenstand
